@@ -28,3 +28,11 @@ Useful read-only checks: `systemctl --user status wt-cpu-validation-30m`, `syste
 - Herdr installation and additional design evidence are in [Herdr and research preparation](herdr-and-research-plan.md).
 
 The user subsequently authorized the exact `sudo -n /usr/sbin/memtester 16G 1` command. The scheduled unprivileged memtester is retained for now because its monitor can signal the process group on unsafe readings; a non-root monitor cannot reliably terminate a root-owned test using the listed permissions. An unlocked run is limited evidence. The user subsequently supplied the complete list; no incomplete command was executed.
+
+## Reconciliation at 04:30 KST
+
+This section supersedes earlier running-state descriptions. CPU completed 1800 seconds with 12 workers passed, zero failed, maximum sampled Tctl 80.5°C; system service failures did not change, but the kernel logged NVIDIA/display workqueue warnings and overlayfs fallback notices during the interval, so review remains PARTIAL. The unprivileged memtester request for 16 GiB repeatedly reduced its allocation and locked only 3962 MiB; exit 0 is not a 16 GiB PASS. Its large log is retained.
+
+The original SSD sequence stopped because `smartctl -a` returned exit 4 when the NVMe self-test-log command returned Invalid Field. A subsequent run checked the health result and the observed warning before and after bounded file-based fio. Sequential write/read and random mixed I/O completed; before/after SMART reported 44°C, overall health passed and zero media integrity errors. The self-test log remains unverified. The mixed CPU/RAM load then started at 04:29 KST and its final result is not yet available.
+
+The kernel also logged an unclean FAT filesystem warning for a partition on the separate Windows SSD during the RAM interval. Its cause is not established; no filesystem repair was attempted. A harmless local input was processed in a resource-limited, network-none rootless container; see [research smoke test](research-smoke.md) for its limits.
