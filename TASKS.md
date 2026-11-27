@@ -4,12 +4,13 @@
 - [x] Start monitored CPU and 24-hour observation; schedule non-overlapping RAM, SSD, and mixed tests.
 - [x] Check approved SMART and KVM host diagnostics; validate rootless cgroup configuration and network-none interface under `wt-agent`.
 - [x] Install and checksum Herdr stable as ordinary user; create portable preflight and initial storage role.
-- [ ] Review completed CPU, RAM, SSD and mixed-load logs, kernel warnings, temperatures and service changes. Do not infer a pass from process exit alone.
+- [ ] Review CPU and mixed-load logs, kernel warnings, temperatures and service changes. Repeat RAM with an actual 16 GiB locked allocation using a validated safe root watchdog; previous run locked only 3962 MiB. Review fio results and SMART warning.
 - [ ] Complete 24-hour elapsed time and inspect observations, end-to-end SSH and Drive failure independence.
 - [ ] Validate rootless Docker active CPU/memory/PID enforcement, network denial and sensitive-host access with a suitable trusted test image.
 - [ ] Boot a trusted guest, verify network isolation and snapshot recovery; validate correct authorized KVM access.
 - [ ] Validate minimal Codex inference and Claude authentication without copying credentials or incurring extra payments.
 - [ ] Run Herdr tests from a legitimately Herdr-managed pane, without touching existing sessions; test local messaging, SSH detach, recovery and overhead.
 - [ ] Implement only missing durable distributed task semantics after native Herdr tests; verify on three ready nodes.
-- [ ] Establish a verified isolated local research target and select proven fuzzers.
+- [x] Run a harmless local-input container smoke test; see `docs/research-smoke.md`.
+- [ ] Establish a verified isolation boundary and select proven fuzzers.
 - [ ] Complete all team-node roles and perform fresh Ubuntu VM provisioning, idempotency, recovery and full post-checks.
