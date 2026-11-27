@@ -24,3 +24,16 @@ ansible-playbook playbooks/audit.yml -K
 Do not store tokens, private keys, AI credentials, Tailscale keys, raw research logs, or private host inventory in Git.
 
 See [scope and validation](docs/scope.md).
+
+## Local monitoring
+
+On the reference node, Node Exporter 1.7.0, lm-sensors and htop were installed manually and the loopback metrics endpoint was verified. The new playbook codifies that configuration. It does not install a central Prometheus, Grafana or Alertmanager, open firewall ports, or change Tailscale policy.
+
+```bash
+ansible-playbook playbooks/monitoring.yml --syntax-check
+ansible-playbook playbooks/monitoring.yml --check --diff -K -e wt_apply_monitoring=true
+```
+
+The initial dry run is intended for the already provisioned reference node. On a fresh node, check mode cannot fully predict service activation or new directory contents. Review package changes and existing service overrides before a separately approved actual apply. The playbook replaces the exporter ExecStart arguments with the WT loopback-only configuration; review existing custom exporter arguments before use.
+
+After approved apply, verify the exporter is active and enabled, the only port 9100 listener is 127.0.0.1, and the metrics endpoint responds. Full cross-node monitoring and alerts are not implemented yet.
