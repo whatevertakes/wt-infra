@@ -1,0 +1,70 @@
+---
+- name: Read-only WT node audit
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Summarize host capabilities
+      ansible.builtin.debug:
+        msg:
+          distribution: "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+          cpu_threads: "{{ ansible_facts['processor_vcpus'] | default('unknown') }}"
+          ram_mib: "{{ ansible_facts['memtotal_mb'] }}"
+          kernel: "{{ ansible_facts['kernel'] }}"
+
+    - name: Read service and infrastructure state
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop:
+        - {name: boot_target, argv: [systemctl, get-default]}
+        - {name: sleep, argv: [systemctl, is-enabled, sleep.target, suspend.target, hibernate.target, hybrid-sleep.target, suspend-then-hibernate.target]}
+        - {name: services, argv: [systemctl, is-active, tailscaled, docker, containerd, NetworkManager, systemd-timesyncd, libvirtd]}
+        - {name: failed_services, argv: [systemctl, --failed, --no-pager]}
+        - {name: time_sync, argv: [timedatectl, show, -p, NTPSynchronized, -p, LocalRTC]}
+        - {name: firewall, argv: [ufw, status]}
+        - {name: agent_identity, argv: [id, wt-agent]}
+        - {name: agent_linger, argv: [loginctl, show-user, wt-agent, -p, Linger]}
+        - {name: storage, argv: [df, -hT, /srv/wt]}
+        - {name: virtualization, argv: [virt-host-validate, qemu]}
+        - {name: package_holds, argv: [apt-mark, showhold]}
+      register: wt_audit
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Report observed state (nonzero codes require interpretation)
+      ansible.builtin.debug:
+        msg:
+          check: "{{ item.item.name }}"
+          rc: "{{ item.rc | default('unavailable') }}"
+          output: "{{ item.stdout_lines | default([]) }}"
+          error: "{{ item.stderr | default(item.msg | default('')) }}"
+      loop: "{{ wt_audit.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Check protected directories and sockets
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop:
+        - /srv/wt
+        - /srv/wt/backups
+        - /var/lib/wt-agent
+        - /dev/kvm
+        - /var/run/docker.sock
+      register: wt_paths
+
+    - name: Report path metadata
+      ansible.builtin.debug:
+        msg:
+          path: "{{ item.item }}"
+          exists: "{{ item.stat.exists }}"
+          mode: "{{ item.stat.mode | default('absent') }}"
+          owner: "{{ item.stat.pw_name | default('absent') }}"
+          group: "{{ item.stat.gr_name | default('absent') }}"
+      loop: "{{ wt_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
