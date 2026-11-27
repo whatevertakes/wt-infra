@@ -37,3 +37,14 @@ ansible-playbook playbooks/monitoring.yml --check --diff -K -e wt_apply_monitori
 The initial dry run is intended for the already provisioned reference node. On a fresh node, check mode cannot fully predict service activation or new directory contents. Review package changes and existing service overrides before a separately approved actual apply. The playbook replaces the exporter ExecStart arguments with the WT loopback-only configuration; review existing custom exporter arguments before use.
 
 After approved apply, verify the exporter is active and enabled, the only port 9100 listener is 127.0.0.1, and the metrics endpoint responds. Full cross-node monitoring and alerts are not implemented yet.
+
+## Headless boot
+
+The reference node passed a manual reboot into multi-user.target and remote SSH access without local login. The optional personal Google Drive mount also passed a reboot and directory-listing check. The playbook sets only the future boot target; it does not change UEFI, stop the GUI, reboot, install rclone or manage personal credentials.
+
+```bash
+ansible-playbook playbooks/headless.yml --syntax-check
+ansible-playbook playbooks/headless.yml --check --diff -K -e wt_apply_headless=true
+```
+
+See [headless scope, recovery and optional Drive runbook](docs/headless.md). Review the dry run before any real apply. Continuous Drive availability and fresh-node provisioning remain unverified.
