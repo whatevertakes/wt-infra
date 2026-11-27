@@ -11,6 +11,6 @@
 - [ ] Validate minimal Codex inference and Claude authentication without copying credentials or incurring extra payments.
 - [ ] Run Herdr tests from a legitimately Herdr-managed pane, without touching existing sessions; test local messaging, SSH detach, recovery and overhead.
 - [ ] Implement only missing durable distributed task semantics after native Herdr tests; verify on three ready nodes.
-- [x] Run a harmless local-input container smoke test; see `docs/research-smoke.md`.
+- [x] Run a reusable harmless local-input container smoke test as the agent account; see `docs/research-smoke.md`.
 - [ ] Establish a verified isolation boundary and select proven fuzzers.
 - [ ] Complete all team-node roles and perform fresh Ubuntu VM provisioning, idempotency, recovery and full post-checks.
