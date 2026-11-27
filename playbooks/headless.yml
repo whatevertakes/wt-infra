@@ -1,0 +1,36 @@
+---
+- name: Configure headless boot target (explicit opt-in)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Require administrator approval and supported OS
+      ansible.builtin.assert:
+        that:
+          - wt_apply_headless | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: Review docs/headless.md and use -e wt_apply_headless=true on Ubuntu 24.04.
+
+    - name: Read current default boot target
+      ansible.builtin.command:
+        argv: [systemctl, get-default]
+      register: wt_boot_target
+      changed_when: false
+      check_mode: false
+
+    - name: Report proposed target change in check mode
+      ansible.builtin.debug:
+        msg: "Default target would change from {{ wt_boot_target.stdout }} to multi-user.target."
+      changed_when: true
+      when:
+        - ansible_check_mode
+        - wt_boot_target.stdout != 'multi-user.target'
+
+    - name: Set future boot target without stopping GUI or rebooting
+      ansible.builtin.command:
+        argv: [systemctl, set-default, multi-user.target]
+      when:
+        - not ansible_check_mode
+        - wt_boot_target.stdout != 'multi-user.target'
+      changed_when: true
