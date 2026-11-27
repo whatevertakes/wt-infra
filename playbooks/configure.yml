@@ -1,0 +1,118 @@
+---
+- name: Apply minimal WT baseline (explicit opt-in)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Require explicit approval and supported OS
+      ansible.builtin.assert:
+        that:
+          - wt_apply_base | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: Review the README and use -e wt_apply_base=true on Ubuntu 24.04.
+
+    - name: Read existing agent identity
+      ansible.builtin.command:
+        argv: [id, wt-agent]
+      register: wt_agent_id
+      changed_when: false
+      check_mode: false
+
+    - name: Inspect parent directory before any changes
+      ansible.builtin.stat:
+        path: /srv/wt
+        follow: false
+      register: wt_root
+
+    - name: Require existing real WT storage directory
+      ansible.builtin.assert:
+        that:
+          - wt_root.stat.exists
+          - wt_root.stat.isdir | default(false)
+          - not (wt_root.stat.islnk | default(false))
+        fail_msg: Initial storage provisioning is not implemented in this release.
+
+    - name: Inspect managed directories without following symlinks
+      ansible.builtin.stat:
+        path: "/srv/wt/{{ item }}"
+        follow: false
+      loop:
+        - infra
+        - harnesses
+        - tools
+        - images
+        - backups
+        - projects
+        - workspace
+        - datasets
+        - artifacts
+        - checkpoints
+        - state
+        - logs
+        - tmp
+      register: wt_dirs
+
+    - name: Refuse symlinks or non-directories
+      ansible.builtin.assert:
+        that:
+          - not item.exists or (item.isdir | default(false) and not (item.islnk | default(false)))
+        quiet: true
+      loop: "{{ wt_dirs.results | map(attribute='stat') | list }}"
+      loop_control:
+        index_var: wt_dir_index
+        label: "{{ wt_dirs.results[wt_dir_index].item }}"
+
+    - name: Set parent directory metadata
+      ansible.builtin.file:
+        path: /srv/wt
+        state: directory
+        owner: root
+        group: wt-agent
+        mode: '0750'
+        follow: false
+
+    - name: Set administrator-managed directories
+      ansible.builtin.file:
+        path: "/srv/wt/{{ item }}"
+        state: directory
+        owner: root
+        group: wt-agent
+        mode: '0750'
+        follow: false
+      loop: [infra, harnesses, tools, images]
+
+    - name: Protect backup directory
+      ansible.builtin.file:
+        path: /srv/wt/backups
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+        follow: false
+
+    - name: Set agent-managed directory metadata (not recursive)
+      ansible.builtin.file:
+        path: "/srv/wt/{{ item }}"
+        state: directory
+        owner: wt-agent
+        group: wt-agent
+        mode: '0750'
+        follow: false
+      loop: [projects, workspace, datasets, artifacts, checkpoints, state, logs, tmp]
+
+    - name: Mask sleep targets
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: true
+      loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target, suspend-then-hibernate.target]
+
+    - name: Disable unattended-upgrades automatic reboot
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/99-wt-no-auto-reboot
+        content: |
+          Unattended-Upgrade::Automatic-Reboot "false";
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true

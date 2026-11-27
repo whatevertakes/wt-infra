@@ -1,0 +1,9 @@
+*.retry
+.env
+.env.*
+*.pem
+*.key
+inventories/private/
+artifacts/
+logs/
+.vault-pass
