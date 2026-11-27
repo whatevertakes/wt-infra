@@ -3,7 +3,7 @@
 - [x] Verify CPU policy, local and remote Git baseline, and absence of existing 30-minute load.
 - [x] Start monitored CPU and 24-hour observation; schedule non-overlapping RAM, SSD, and mixed tests.
 - [x] Check approved SMART and KVM host diagnostics; validate rootless cgroup configuration and network-none interface under `wt-agent`.
-- [x] Install and checksum Herdr stable as ordinary user; create portable preflight and initial storage role.
+- [x] Install and checksum Herdr stable as ordinary user; create portable preflight and initial storage role. Test pinned Herdr user installer in an empty directory, repeat it and check refusal to replace a different binary.
 - [ ] Review CPU and mixed-load logs, kernel warnings, temperatures and service changes. Review the running privileged 16 GiB RAM repeat and watchdog; previous run locked only 3962 MiB. Review fio results and SMART warning.
 - [ ] Complete 24-hour elapsed time and inspect observations, end-to-end SSH and Drive failure independence.
 - [ ] Validate rootless Docker active CPU/memory/PID enforcement, network denial and sensitive-host access with a suitable trusted test image.

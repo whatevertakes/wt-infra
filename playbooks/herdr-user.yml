@@ -1,0 +1,63 @@
+---
+- name: Install pinned Herdr release for the invoking user
+  hosts: all
+  gather_facts: true
+  become: false
+  vars:
+    wt_herdr_version: '0.9.5'
+    wt_herdr_assets:
+      x86_64:
+        suffix: linux-x86_64
+        sha256: 14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d
+      aarch64:
+        suffix: linux-aarch64
+        sha256: 17d7536f2da50859523680ef279dffcac8e4a235f4e46fe8da6c2ec44141897c
+    wt_herdr_bin_dir: "{{ ansible_facts['env']['HOME'] }}/.local/bin"
+    wt_herdr_binary: "{{ wt_herdr_bin_dir }}/herdr"
+  tasks:
+    - name: Require explicit opt-in and supported host
+      ansible.builtin.assert:
+        that:
+          - wt_apply_herdr | default(false) | bool
+          - ansible_facts['system'] == 'Linux'
+          - ansible_facts['architecture'] in wt_herdr_assets
+          - ansible_facts['user_id'] != 'root'
+          - ansible_facts['env']['HOME'] is match('^/')
+        fail_msg: Herdr installation requires a non-root Linux user, supported architecture and explicit opt-in.
+    - name: Inspect existing executable without following symlinks
+      ansible.builtin.stat:
+        path: "{{ wt_herdr_binary }}"
+        follow: false
+        checksum_algorithm: sha256
+      register: wt_herdr_existing
+    - name: Preserve an existing installation if it differs
+      ansible.builtin.assert:
+        that:
+          - not wt_herdr_existing.stat.exists or (wt_herdr_existing.stat.isreg | default(false) and not (wt_herdr_existing.stat.islnk | default(false)) and wt_herdr_existing.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256'])
+        fail_msg: Existing Herdr differs from the pinned release or is not a regular file; review it manually before changing it.
+    - name: Create user binary directory if missing
+      ansible.builtin.file:
+        path: "{{ wt_herdr_bin_dir }}"
+        state: directory
+    - name: Download and verify pinned official release
+      ansible.builtin.get_url:
+        url: "https://github.com/herdrdev/herdr/releases/download/v{{ wt_herdr_version }}/herdr-{{ wt_herdr_assets[ansible_facts['architecture']]['suffix'] }}"
+        dest: "{{ wt_herdr_binary }}"
+        checksum: "sha256:{{ wt_herdr_assets[ansible_facts['architecture']]['sha256'] }}"
+        mode: '0755'
+      when: not ansible_check_mode or wt_herdr_existing.stat.exists
+    - name: Report fresh-node check-mode limitation
+      ansible.builtin.debug:
+        msg: The release would be downloaded and checksum verified during apply; no file was fetched in check mode.
+      when: ansible_check_mode and not wt_herdr_existing.stat.exists
+    - name: Inspect installed version without starting a session
+      ansible.builtin.command:
+        argv: ["{{ wt_herdr_binary }}", --version]
+      register: wt_herdr_version_result
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode or wt_herdr_existing.stat.exists
+    - name: Show observed version
+      ansible.builtin.debug:
+        var: wt_herdr_version_result.stdout
+      when: not ansible_check_mode or wt_herdr_existing.stat.exists
