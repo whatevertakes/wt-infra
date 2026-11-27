@@ -19,3 +19,10 @@ Updated 2026-11-28 KST. This is an in-progress record, not a certification of th
 4. Record before/after evidence, limitations, recovery and results for each test; only then complete STEP 10 and proceed to orchestration and harness MVPs.
 
 Useful read-only checks: `systemctl --user status wt-cpu-validation-30m`, `systemctl --user status wt-stability-observe-24h`, and inspection of the timestamped local evidence directories. The units use `--collect`, so completed unit state may disappear; use the result files and journal as evidence. Stop a running test with `systemctl --user stop <unit>` if necessary. A stop does not count as a pass. The monitoring service does not schedule further tests or change system policies.
+
+## Overnight continuation (2026-11-28)
+
+- `wt-validation-continue` waits for the CPU test to complete successfully before attempting `memtester 16G 1`, then a 30-minute combined CPU/VM load. It refuses to overlap recognized stress, memtester or fio processes, samples Tctl, available memory, swap and OOM kills, and terminates the load on unsafe readings. Local timestamped events and logs are under `~/wt-validation/overnight/`. A nonzero CPU result or RAM failure prevents subsequent loads. An unlocked memtester run is PARTIAL, even if its checks complete.
+- SSD test is **BLOCKED**: SMART access to the actual Ubuntu SSD returned permission denied. No fio workload was run. No Windows disk was used.
+- Rootless Docker tests as `wt-agent`, SMART, and KVM access require appropriate authorized identity/permissions; no sudo was used. Claude login is absent. The 24-hour service observes status but does not verify SSH round trips or Drive outage isolation.
+- Herdr installation and additional design evidence are in [Herdr and research preparation](herdr-and-research-plan.md).
