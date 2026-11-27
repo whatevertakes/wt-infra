@@ -1,0 +1,65 @@
+---
+- name: Verify observable WT node prerequisites without privilege
+  hosts: all
+  gather_facts: true
+  become: false
+  vars:
+    wt_agent_user: wt-agent
+    wt_storage_root: /srv/wt
+  tasks:
+    - name: Check supported OS
+      ansible.builtin.set_fact:
+        wt_supported_os: "{{ ansible_facts['distribution'] == 'Ubuntu' and ansible_facts['distribution_version'] == '24.04' }}"
+    - name: Read account, boot and service status without elevation
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop:
+        - {name: service_identity, argv: [id, '{{ wt_agent_user }}']}
+        - {name: boot_target, argv: [systemctl, get-default]}
+        - {name: tailscaled, argv: [systemctl, is-active, tailscaled]}
+        - {name: docker, argv: [systemctl, is-active, docker]}
+        - {name: node_exporter, argv: [systemctl, is-active, prometheus-node-exporter]}
+      register: wt_checks
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop_control:
+        label: "{{ item.name }}"
+    - name: Inspect storage root metadata without following links
+      ansible.builtin.stat:
+        path: "{{ wt_storage_root }}"
+        follow: false
+      register: wt_storage
+    - name: Inspect user-level Herdr executable without starting a session
+      ansible.builtin.stat:
+        path: "{{ ansible_facts['env']['HOME'] }}/.local/bin/herdr"
+        follow: false
+      register: wt_herdr
+    - name: Check loopback exporter endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        method: GET
+        status_code: 200
+        timeout: 3
+        use_proxy: false
+        return_content: false
+      register: wt_metrics
+      failed_when: false
+      check_mode: false
+    - name: Report individually observed checks
+      ansible.builtin.debug:
+        msg:
+          supported_os: "{{ 'PASS' if wt_supported_os else 'FAIL' }}"
+          storage_root: "{{ 'PASS' if (wt_storage.stat.isdir | default(false)) and not (wt_storage.stat.islnk | default(false)) else 'FAIL' }}"
+          user_herdr: "{{ 'PASS' if (wt_herdr.stat.isreg | default(false)) and (wt_herdr.stat.executable | default(false)) else 'PARTIAL' }}"
+          node_exporter_http: "{{ 'PASS' if wt_metrics.status | default(0) == 200 else 'PARTIAL' }}"
+          limitations: 'These checks do not establish full provisioning, agent authentication, rootless isolation, SSH connectivity, KVM guest safety, or cross-node behavior.'
+    - name: Report individual command outcomes
+      ansible.builtin.debug:
+        msg:
+          check: "{{ item.item.name }}"
+          result: "{{ 'PASS' if (item.rc | default(1)) == 0 and (item.item.name != 'boot_target' or item.stdout == 'multi-user.target') else 'PARTIAL' }}"
+          observed: "{{ item.stdout | default('unavailable') }}"
+      loop: "{{ wt_checks.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
