@@ -18,7 +18,14 @@
       loop:
         - {name: boot_target, argv: [systemctl, get-default]}
         - {name: sleep, argv: [systemctl, is-enabled, sleep.target, suspend.target, hibernate.target, hybrid-sleep.target, suspend-then-hibernate.target]}
-        - {name: services, argv: [systemctl, is-active, tailscaled, docker, containerd, NetworkManager, systemd-timesyncd, libvirtd]}
+        - {name: 'active:tailscaled', argv: [systemctl, is-active, tailscaled]}
+        - {name: 'active:docker', argv: [systemctl, is-active, docker]}
+        - {name: 'active:containerd', argv: [systemctl, is-active, containerd]}
+        - {name: 'active:NetworkManager', argv: [systemctl, is-active, NetworkManager]}
+        - {name: 'active:systemd-timesyncd', argv: [systemctl, is-active, systemd-timesyncd]}
+        - {name: 'active:libvirtd.service', argv: [systemctl, is-active, libvirtd.service]}
+        - {name: 'active:libvirtd.socket', argv: [systemctl, is-active, libvirtd.socket]}
+        - {name: libvirt_socket_enabled, argv: [systemctl, is-enabled, libvirtd.socket]}
         - {name: failed_services, argv: [systemctl, --failed, --no-pager]}
         - {name: time_sync, argv: [timedatectl, show, -p, NTPSynchronized, -p, LocalRTC]}
         - {name: firewall, argv: [ufw, status]}
@@ -34,13 +41,13 @@
       loop_control:
         label: "{{ item.name }}"
 
-    - name: Report observed state (nonzero codes require interpretation)
+    - name: Report observed state (not a health assertion)
       ansible.builtin.debug:
         msg:
           check: "{{ item.item.name }}"
           rc: "{{ item.rc | default('unavailable') }}"
           output: "{{ item.stdout_lines | default([]) }}"
-          error: "{{ item.stderr | default(item.msg | default('')) }}"
+          error: "{{ item.stderr | default(item.msg | default(''), true) }}"
       loop: "{{ wt_audit.results }}"
       loop_control:
         label: "{{ item.item.name }}"
