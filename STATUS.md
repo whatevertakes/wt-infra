@@ -1,11 +1,11 @@
 # WT infrastructure status
 
-Checkpoint: 2026-11-28 04:30 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
+Checkpoint: 2026-11-28 07:35 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
 
 | Area | Status | Evidence / scope |
 |---|---|---|
 | STEP 01–09 reference baseline | PARTIAL | Basic setup and reboot were previously checked; fresh team-node provisioning, backup restore and all cross-node paths remain open. |
-| STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. RAM examined only 3962 MiB despite requesting 16 GiB. SSD file I/O completed; mixed test running. |
+| STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. Initial RAM run examined only 3962 MiB; the approved privileged repeat started and locked 16 GiB, result pending. SSD file I/O and mixed test completed. |
 | STEP 10 rootless Docker | PARTIAL | `wt-agent` rootless cgroup CPU/memory/PID values and network-none loopback checked; broader isolation and active enforcement remain. |
 | STEP 10 KVM | PARTIAL | Host validation and read-only VM listing succeeded; actual guest boot, network isolation and snapshots untested. |
 | STEP 10 AI CLIs | PARTIAL | Codex login observed; Claude logged out; separate inference and service-account authentication untested. |

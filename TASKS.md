@@ -4,7 +4,7 @@
 - [x] Start monitored CPU and 24-hour observation; schedule non-overlapping RAM, SSD, and mixed tests.
 - [x] Check approved SMART and KVM host diagnostics; validate rootless cgroup configuration and network-none interface under `wt-agent`.
 - [x] Install and checksum Herdr stable as ordinary user; create portable preflight and initial storage role.
-- [ ] Review CPU and mixed-load logs, kernel warnings, temperatures and service changes. Repeat RAM with an actual 16 GiB locked allocation using a validated safe root watchdog; previous run locked only 3962 MiB. Review fio results and SMART warning.
+- [ ] Review CPU and mixed-load logs, kernel warnings, temperatures and service changes. Review the running privileged 16 GiB RAM repeat and watchdog; previous run locked only 3962 MiB. Review fio results and SMART warning.
 - [ ] Complete 24-hour elapsed time and inspect observations, end-to-end SSH and Drive failure independence.
 - [ ] Validate rootless Docker active CPU/memory/PID enforcement, network denial and sensitive-host access with a suitable trusted test image.
 - [ ] Boot a trusted guest, verify network isolation and snapshot recovery; validate correct authorized KVM access.
