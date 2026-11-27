@@ -1,0 +1,16 @@
+# Team node bootstrap (partial, not a complete provisioning release)
+
+Run on a freshly installed Ubuntu 24.04 machine after the owner completes personal authentication and reviews the repository. No personal login, disks, Windows partitions, firmware, firewall, Tailscale policy, package holds, or reboot is managed by this entry point. The operator supplies any Ansible privilege authentication interactively; never put credentials in Git.
+
+Install Ansible Core 2.21 in your own user environment (for example via pipx), then from this checkout:
+
+```sh
+./bootstrap.sh audit
+./bootstrap.sh check
+./bootstrap.sh apply
+./bootstrap.sh verify
+```
+
+Audit/verify display detected capabilities and do not assert a complete node. Check previews the optional service account and `/srv/wt` storage role. Apply only manages that role: service user/group if absent and directory metadata, with no recursive ownership changes. Existing accounts are not rewritten. A fresh node check cannot simulate ownership after creating a not-yet-existing user; inspect the resulting plan and repeat after provisioning. The fixed `/srv/wt` is the agreed storage layout, not a block-device path. Agent identity is configurable through Ansible variables. Existing administrator-managed and agent-writable paths are checked for symlinks, but do not use this role on untrusted, concurrently modified paths.
+
+**Not implemented by this entry point:** Tailscale enrollment, firewall, Docker/rootless setup, KVM packages and isolation, Herdr, agent authentication, research harness, reboot validation, or 24-hour validation. The existing opt-in playbooks separately cover parts of the baseline, monitoring and headless mode; read their documentation before applying. No clean-VM run or end-to-end team node provisioning has been verified. Do not describe a successful audit or storage role as a fully provisioned node.

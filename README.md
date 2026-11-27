@@ -48,3 +48,7 @@ ansible-playbook playbooks/headless.yml --check --diff -K -e wt_apply_headless=t
 ```
 
 See [headless scope, recovery and optional Drive runbook](docs/headless.md). Review the dry run before any real apply. Continuous Drive availability and fresh-node provisioning remain unverified.
+
+## Team node bootstrap (partial)
+
+`./bootstrap.sh audit` runs an unprivileged hardware and OS preflight. `check`, `apply`, and `verify` are available for the initial account/storage role; they do not yet provision a complete research node. Review [the team node guide](docs/team-node.md), [status](STATUS.md), and [blockers](BLOCKERS.md) first. No clean-node deployment has been verified.

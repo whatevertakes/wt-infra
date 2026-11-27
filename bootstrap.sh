@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+mode=${1:-audit}
+if [[ $# -gt 0 ]]; then shift; fi
+if command -v ansible-playbook >/dev/null 2>&1; then
+  ansible=ansible-playbook
+elif [[ -x "$HOME/.local/bin/ansible-playbook" ]]; then
+  ansible="$HOME/.local/bin/ansible-playbook"
+else
+  printf '%s\n' 'ansible-playbook not found. Install ansible-core 2.21 in a user environment; see docs/team-node.md.' >&2
+  exit 1
+fi
+case "$mode" in
+  audit) exec "$ansible" playbooks/node-preflight.yml "$@" ;;
+  check) exec "$ansible" playbooks/node-storage.yml --check --diff --ask-become-pass -e wt_apply_storage=true "$@" ;;
+  apply) exec "$ansible" playbooks/node-storage.yml --ask-become-pass -e wt_apply_storage=true "$@" ;;
+  verify) exec "$ansible" playbooks/node-preflight.yml "$@" ;;
+  *) printf 'Usage: %s [audit|check|apply|verify] [ansible options...]\n' "$0" >&2; exit 2 ;;
+esac

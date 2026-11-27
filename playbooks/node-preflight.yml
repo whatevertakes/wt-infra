@@ -1,0 +1,7 @@
+---
+- name: Read-only portable research node preflight
+  hosts: all
+  gather_facts: true
+  become: false
+  roles:
+    - node_preflight
