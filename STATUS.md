@@ -14,4 +14,4 @@ Checkpoint: 2026-11-28 KST. Percent completion is not estimated without an agree
 | STEP 12 harness | BLOCKED | No isolated target execution validated; bubblewrap probe failed and no unverified sandbox is treated as safe. |
 | Team node automation | PARTIAL | `bootstrap.sh` preflight and service account/storage role prepared; fresh VM and full setup not tested. |
 
-Current changes are on `docs/step10-validation-progress`, not main. See `TASKS.md`, `BLOCKERS.md`, `DECISIONS.md`, `HANDOFF.md` and `OVERNIGHT_REPORT.md`.
+Current changes are on `docs/step10-validation-progress`, with [draft PR #4](https://github.com/whatevertakes/wt-infra/pull/4), not main. See `TASKS.md`, `BLOCKERS.md`, `DECISIONS.md`, `HANDOFF.md` and `OVERNIGHT_REPORT.md`.

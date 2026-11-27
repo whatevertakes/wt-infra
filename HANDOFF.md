@@ -4,4 +4,4 @@ Start with `~/wt-validation/overnight/REPORT.md`, then inspect timestamped CPU, 
 
 The sequence supervisor waits for a completed successful CPU process, then attempts 16 GiB unprivileged memtester, a bounded file-based fio workload on the identity-checked Ubuntu filesystem, and a mixed CPU/memory test. It records PARTIAL pending evidence review and stops on its monitored limits. The retained test file is not a backup. The 24-hour observer and report updater do not trigger other tests; they are transient and do not survive reboot.
 
-Read `BLOCKERS.md` before attempting sudo, credentials, Herdr control, VM changes or provisioning. Local sensitive SMART/journal output must not be committed. Check branch and remote state before further Git operations. No PR or merge is implied by a pushed branch.
+Read `BLOCKERS.md` before attempting sudo, credentials, Herdr control, VM changes or provisioning. Local sensitive SMART/journal output must not be committed. Check branch and remote state before further Git operations. Draft PR #4 tracks the branch; it is not ready for merge.
