@@ -56,10 +56,12 @@
     - name: Refuse symlinks or non-directories
       ansible.builtin.assert:
         that:
-          - not item.stat.exists or (item.stat.isdir | default(false) and not (item.stat.islnk | default(false)))
-      loop: "{{ wt_dirs.results }}"
+          - not item.exists or (item.isdir | default(false) and not (item.islnk | default(false)))
+        quiet: true
+      loop: "{{ wt_dirs.results | map(attribute='stat') | list }}"
       loop_control:
-        label: "{{ item.item }}"
+        index_var: wt_dir_index
+        label: "{{ wt_dirs.results[wt_dir_index].item }}"
 
     - name: Set parent directory metadata
       ansible.builtin.file:
@@ -108,7 +110,8 @@
     - name: Disable unattended-upgrades automatic reboot
       ansible.builtin.copy:
         dest: /etc/apt/apt.conf.d/99-wt-no-auto-reboot
-        content: 'Unattended-Upgrade::Automatic-Reboot "false";'
+        content: |
+          Unattended-Upgrade::Automatic-Reboot "false";
         owner: root
         group: root
         mode: '0644'
