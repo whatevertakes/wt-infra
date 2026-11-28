@@ -1,6 +1,6 @@
 # Team node bootstrap (partial, not a complete provisioning release)
 
-Run on a freshly installed Ubuntu 24.04 machine after the owner completes personal authentication and reviews the repository. No personal login, disks, Windows partitions, firmware, firewall, Tailscale policy, package holds, or reboot is managed by this entry point. The operator supplies any Ansible privilege authentication interactively; never put credentials in Git.
+Run on a freshly installed Ubuntu 24.04 machine after the owner completes personal authentication and reviews the repository. No personal login, disks, Windows partitions, firmware, firewall, Tailscale policy, package holds, or reboot is managed by this entry point. Baseline apply masks sleep targets and disables unattended automatic reboot; monitoring apply installs local monitoring packages. Review each check before apply. Headless boot is separately opt-in with `headless-check` and `headless-apply`. The operator supplies any Ansible privilege authentication interactively; never put credentials in Git.
 
 Install Ansible Core 2.21 in your own user environment (for example via pipx), then from this checkout:
 
@@ -8,6 +8,10 @@ Install Ansible Core 2.21 in your own user environment (for example via pipx), t
 ./bootstrap.sh audit
 ./bootstrap.sh check
 ./bootstrap.sh apply
+./bootstrap.sh baseline-check
+./bootstrap.sh baseline-apply
+./bootstrap.sh monitoring-check
+./bootstrap.sh monitoring-apply
 ./bootstrap.sh verify
 ./bootstrap.sh herdr-check
 ./bootstrap.sh herdr-apply
@@ -20,3 +24,5 @@ Audit reports detected capabilities. Verify checks the OS, service-account prese
 ## Fresh guest evidence
 
 A network-disabled Ubuntu 24.04 cloud-image guest was booted under QEMU TCG on the reference machine. In the first run, preflight and storage check/apply succeeded and a second apply reported `changed=0`. The original post-check failed because the cloud-init process had no `HOME` environment variable. The post-check and Herdr role now use Ansible's `user_dir` fact; a no-`HOME` reference-host post-check passed. A repeat clean-guest and snapshot test of the corrected code is running. This is evidence for the account/storage role, not full node provisioning or KVM acceleration.
+
+The baseline and audit playbooks accept `wt_agent_user`, `wt_agent_group` (baseline), and `wt_storage_root` overrides. The allowed storage root is a direct child of `/srv` for safety. The initial storage role currently fixes the root at `/srv/wt`; customizing the root requires completing and testing that role first. These entry points do not yet install or configure rootless Docker, enroll Tailscale, authenticate accounts, or provision a complete research node.

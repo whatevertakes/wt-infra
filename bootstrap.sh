@@ -16,7 +16,13 @@ case "$mode" in
   check) exec "$ansible" playbooks/node-storage.yml --check --diff --ask-become-pass -e wt_apply_storage=true "$@" ;;
   apply) exec "$ansible" playbooks/node-storage.yml --ask-become-pass -e wt_apply_storage=true "$@" ;;
   verify) exec "$ansible" playbooks/node-verify.yml "$@" ;;
+  baseline-check) exec "$ansible" playbooks/configure.yml --check --diff --ask-become-pass -e wt_apply_base=true "$@" ;;
+  baseline-apply) exec "$ansible" playbooks/configure.yml --ask-become-pass -e wt_apply_base=true "$@" ;;
+  monitoring-check) exec "$ansible" playbooks/monitoring.yml --check --diff --ask-become-pass -e wt_apply_monitoring=true "$@" ;;
+  monitoring-apply) exec "$ansible" playbooks/monitoring.yml --ask-become-pass -e wt_apply_monitoring=true "$@" ;;
+  headless-check) exec "$ansible" playbooks/headless.yml --check --diff --ask-become-pass -e wt_apply_headless=true "$@" ;;
+  headless-apply) exec "$ansible" playbooks/headless.yml --ask-become-pass -e wt_apply_headless=true "$@" ;;
   herdr-check) exec "$ansible" playbooks/herdr-user.yml --check --diff -e wt_apply_herdr=true "$@" ;;
   herdr-apply) exec "$ansible" playbooks/herdr-user.yml -e wt_apply_herdr=true "$@" ;;
-  *) printf 'Usage: %s [audit|check|apply|verify|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
 esac
