@@ -20,9 +20,19 @@ if [[ $destination_parent == "$source_dir" || $destination_parent == "$source_di
   printf 'Source and destination must not overlap\n' >&2
   exit 1
 fi
+# Do not silently include separate filesystems such as Drive or FUSE mounts.
+python3 - "$source_dir" <<'PYCODE'
+import os, re, sys
+source = sys.argv[1]
+with open('/proc/self/mountinfo', encoding='utf-8') as f:
+    for line in f:
+        mount = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m.group(1), 8)), line.split()[4])
+        if mount.startswith(source.rstrip('/') + '/'):
+            raise SystemExit('Source contains a nested mount; select a different source or review it manually.')
+PYCODE
 # mkdir fails atomically if another process created the destination.
 mkdir -m 700 -- "$destination_path"
-if ! rsync -a --no-perms -- "$source_dir/" "$destination_path/"; then
+if ! rsync -a --one-file-system --no-perms -- "$source_dir/" "$destination_path/"; then
   printf 'Copy failed; partial evidence retained at %s\n' "$destination_path" >&2
   exit 1
 fi
