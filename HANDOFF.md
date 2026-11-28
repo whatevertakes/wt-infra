@@ -65,3 +65,9 @@ A digest-pinned Docker Official GCC 13.5 image was fetched under the existing ro
 ## 2026-11-29 01:20 guest result
 
 Fresh no-network Ubuntu TCG guest `~/wt-validation/vm/ubuntu24/wt-clean-guest-9pxpmplx` completed with host exit 0 and no watchdog stop. Storage apply changed 6, repeat changed 0; baseline apply changed 2, repeat changed 0; base and research package audits returned 0. Verify reported supported OS, storage and service identity PASS, but headless boot, Herdr, Tailscale, Docker and monitoring PARTIAL. The run did not install packages or establish complete node provisioning. A second unique packages-only guest is running to collect the clean guest's package state and offline installation prerequisites; check running processes before starting another.
+
+## 2026-11-29 local VM SSH and package inventory
+
+A dedicated TCG VM, temporary SSH client/host keys and strict private known-hosts were used to execute `true` successfully via QEMU `restrict=on` and a 127.0.0.1-only forwarded port. This is local guest SSH, not a real team peer, Tailscale, KVM or Herdr machine forwarding. Evidence and temporary keys are retained privately under `/tmp/wt-herdr-vm.vBe02quO`; do not commit them.
+
+The separate packages-only clean Ubuntu guest completed with host exit 0. Its audits show python3-venv absent from base requirements and build-essential, clang, cmake, gdb and libclang-rt-dev absent from research requirements. The guest's offline apt simulation returned 100 because candidates were missing; no package installation occurred. Private evidence is in `~/wt-validation/vm/ubuntu24/wt-clean-guest-nwmko40d`. A verified Ubuntu-only dependency bundle is being prepared from its actual dpkg status; never treat another host's package state as the guest's.
