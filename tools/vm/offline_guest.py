@@ -32,7 +32,11 @@ run() {
  rc=$?
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
- if [ "$label" = verify ]; then cat "/tmp/$label.log"; elif [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi
+ case "$label" in
+  verify|packages_audit|research_audit)
+   echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
+  *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
+ esac
 }
 run audit playbooks/node-preflight.yml
 run storage_check playbooks/node-storage.yml --check --diff -e wt_apply_storage=true
@@ -43,6 +47,23 @@ run baseline_apply playbooks/configure.yml -e wt_apply_base=true
 run baseline_repeat playbooks/configure.yml -e wt_apply_base=true
 run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install
 run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install
+# Package names and dependencies, not credentials; serial evidence must remain private.
+# Capture the complete installed package set so an offline dependency resolver can
+# use the guest's real starting state rather than the host's package database.
+echo 'WT_DPKG_STATUS_BEGIN'
+dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\t${db:Status-Abbrev}\t${Depends}\t${Pre-Depends}\n'
+echo "WT_DPKG_STATUS_EXIT=$?"
+echo 'WT_DPKG_STATUS_END'
+packages=(ca-certificates curl git jq python3-venv build-essential cmake clang libclang-rt-dev gdb)
+echo 'WT_APT_POLICY_BEGIN'
+apt-cache policy "${packages[@]}"
+echo "WT_APT_POLICY_EXIT=$?"
+echo 'WT_APT_POLICY_END'
+# Simulate only: no package installation, cache refresh, or network download.
+echo 'WT_APT_SIMULATE_BEGIN'
+LC_ALL=C timeout 60s apt-get --simulate --no-download --no-install-recommends install "${packages[@]}"
+echo "WT_APT_SIMULATE_EXIT=$?"
+echo 'WT_APT_SIMULATE_END'
 run verify playbooks/node-verify.yml
 printf 'WT_VM_TEST_END\n'
 '''
