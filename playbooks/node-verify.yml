@@ -27,6 +27,23 @@
       check_mode: false
       loop_control:
         label: "{{ item.name }}"
+    - name: Check whether optional team and research commands are discoverable
+      ansible.builtin.command:
+        argv: [which, "{{ item }}"]
+      loop: [tailscale, codex, claude, docker, clang, gdb, cmake]
+      register: wt_commands
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Report command presence without checking personal authentication
+      ansible.builtin.debug:
+        msg:
+          command: "{{ item.item }}"
+          present: "{{ (item.rc | default(1)) == 0 }}"
+          note: 'Presence alone does not verify login, daemon, isolation or cross-node communication.'
+      loop: "{{ wt_commands.results }}"
+      loop_control:
+        label: "{{ item.item }}"
     - name: Inspect storage root metadata without following links
       ansible.builtin.stat:
         path: "{{ wt_storage_root }}"
