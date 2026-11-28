@@ -3,6 +3,8 @@
   hosts: all
   gather_facts: true
   become: false
+  vars_files:
+    - ../vars/herdr-release.yml
   vars:
     wt_agent_user: wt-agent
     wt_storage_root: /srv/wt
@@ -34,6 +36,7 @@
       ansible.builtin.stat:
         path: "{{ ansible_facts['env']['HOME'] }}/.local/bin/herdr"
         follow: false
+        checksum_algorithm: sha256
       register: wt_herdr
     - name: Check loopback exporter endpoint
       ansible.builtin.uri:
@@ -51,7 +54,7 @@
         msg:
           supported_os: "{{ 'PASS' if wt_supported_os else 'FAIL' }}"
           storage_root: "{{ 'PASS' if (wt_storage.stat.isdir | default(false)) and not (wt_storage.stat.islnk | default(false)) else 'FAIL' }}"
-          user_herdr: "{{ 'PASS' if (wt_herdr.stat.isreg | default(false)) and (wt_herdr.stat.executable | default(false)) else 'PARTIAL' }}"
+          user_herdr: "{{ 'PASS' if (wt_herdr.stat.isreg | default(false)) and (wt_herdr.stat.executable | default(false)) and (wt_herdr.stat.checksum | default('') == wt_herdr_assets.get(ansible_facts['architecture'], {}).get('sha256', 'unsupported')) else 'PARTIAL' }}"
           node_exporter_http: "{{ 'PASS' if wt_metrics.status | default(0) == 200 else 'PARTIAL' }}"
           limitations: 'These checks do not establish full provisioning, agent authentication, rootless isolation, SSH connectivity, KVM guest safety, or cross-node behavior.'
     - name: Report individual command outcomes

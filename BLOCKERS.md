@@ -1,7 +1,7 @@
 # Blockers and approvals
 
 - **BLOCKED: Herdr control from current session.** The official agent skill requires `HERDR_ENV=1` before control commands. Current Codex is outside Herdr. Start a separate authorized agent in a Herdr pane for control and keep existing sessions intact.
-- **PARTIAL: privileged memtester.** The first unprivileged run locked only 3962 MiB. The approved root 16 GiB repeat is running with a writable cgroup.kill watchdog, sensor/resource thresholds and a systemd runtime limit; it has locked 16 GiB. Its results and stop mechanism require post-run review.
+- **PARTIAL: privileged memtester.** The first unprivileged run locked only 3962 MiB. The approved root 16 GiB repeat completed with exit 0, no reported failure, no swap or OOM and 61.4°C maximum. It used a writable cgroup.kill watchdog, resource thresholds and a systemd runtime limit. Review kernel and service evidence for the overall node verdict.
 - **BLOCKED: full KVM guest validation.** Host validation and read-only listing passed, but no approved guest image or isolated guest/snapshot environment has been verified.
 - **BLOCKED: Claude inference.** The account reports logged out. Personal authentication belongs to the account owner.
 - **BLOCKED: end-to-end team node deployment.** Current role covers only account/storage; firewall, personal auth, remote connectivity, rootless Docker, Herdr and research harness provisioning are not complete. No clean Ubuntu VM test has been performed.

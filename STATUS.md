@@ -1,12 +1,12 @@
 # WT infrastructure status
 
-Checkpoint: 2026-11-28 07:35 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
+Checkpoint: 2026-11-28 13:15 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
 
 | Area | Status | Evidence / scope |
 |---|---|---|
 | STEP 01–09 reference baseline | PARTIAL | Basic setup and reboot were previously checked; fresh team-node provisioning, backup restore and all cross-node paths remain open. |
-| STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. Initial RAM run examined only 3962 MiB; the approved privileged repeat started and locked 16 GiB, result pending. SSD file I/O and mixed test completed. |
-| STEP 10 rootless Docker | PARTIAL | `wt-agent` rootless cgroup CPU/memory/PID values and network-none loopback checked; broader isolation and active enforcement remain. |
+| STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. Initial RAM run examined only 3962 MiB; the privileged repeat locked and tested 16 GiB with exit 0, no reported failures, no swap or OOM. SSD file I/O and mixed test completed. |
+| STEP 10 rootless Docker | PARTIAL | `wt-agent` rootless CPU throttling, memory OOM enforcement, PID fork denial and network-none configuration checked; broader isolation and egress testing remain. |
 | STEP 10 KVM | PARTIAL | Host validation and read-only VM listing succeeded; actual guest boot, network isolation and snapshots untested. |
 | STEP 10 AI CLIs | PARTIAL | Codex login observed; Claude logged out; separate inference and service-account authentication untested. |
 | STEP 10 24-hour stability | RUNNING | Started 01:06 KST on 2026-11-28; local observation is not a completed 24-hour pass or an SSH/Drive fault-injection test. |
