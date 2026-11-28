@@ -8,7 +8,7 @@ Read `BLOCKERS.md` before attempting sudo, credentials, Herdr control, VM change
 
 Ubuntu clean-node evidence: `~/wt-validation/vm/ubuntu24/events.log` and `*-serial.log`. The original TCG no-network VM passed storage apply/repeat but revealed a post-check missing-HOME error. A fix is committed and passed the clean and snapshot-restored TCG guest tests, with storage and baseline repeat applies reporting `changed=0`. The scoped summary is in `~/wt-validation/vm/ubuntu24/REPORT.md`. This does not exercise KVM. Do not start duplicate VMs.
 
-Herdr context: the interactive Codex process is in a Herdr pane, while this thread’s command runner is a previously started shared app-server with no `HERDR_ENV`. Do not fabricate the variable or control a focused session from outside it. Resuming the same thread using `--no-daemon` was blocked because the existing shared daemon holds its writer lock. Do not stop the daemon or delete lock files. Start a **new** Codex conversation inside a Herdr pane with `codex --no-daemon`, read this handoff and related files, and verify `HERDR_ENV=1` in its command runner before controlling Herdr. This new-session approach has not yet been verified.
+Herdr context: an older shared app-server lacked `HERDR_ENV`, but the current new session has verified genuine pane context. Every future command process must check `HERDR_ENV=1` and read `herdr --skill` before control. Never fabricate it, stop the shared daemon, or remove writer locks.
 
 ## Resume instructions for a new agent
 
@@ -19,3 +19,25 @@ The user authorizes only the previously specified exact passwordless sudo comman
 The full 16 GiB privileged memtester completed with exit 0, no reported failure, no swap/OOM and maximum sampled 61.4°C; review logs for the full verdict. Rootless CPU throttling, memory and PID limits and network-none configuration were exercised. The 24-hour observer and report updater remain active; the observation began 2026-11-28 01:06 KST and cannot complete before 2026-11-29 01:06 KST. The QEMU TCG clean guest and restored copy passed the scoped account/storage and baseline repeat checks; this does not validate KVM acceleration or full team-node setup.
 
 The user explicitly wants Herdr agent creation, state, messages, task delegation and recovery tested, but only after the command process itself confirms genuine Herdr pane context per the official Herdr skill. Do not fake `HERDR_ENV` or control a focused session from outside Herdr. Review `docs/research-smoke.md` and `examples/local-harness/` before extending the local-only harness. No external target research is authorized.
+
+## 2026-11-28 Herdr follow-up
+
+A new conversation verified `HERDR_ENV=1` and `herdr pane current --current` resolved its own Codex pane. A sibling pane was created with `--no-focus`, and a named Codex agent was started and given a read-only evidence-review task. It transitioned to working and then to blocked because sandbox initialization failed; the visible dialog requests approval to read the local report. The user subsequently approved the read request, and the agent returned its review. Recovery and SSH detach remain unverified. Read `herdr --skill` before control and verify genuine pane context in every new command process.
+
+Direct review confirmed CPU stress-ng 12 passed/0 failed and mixed stress-ng 14 passed/0 failed; privileged memtester reports 16 GiB locked, one loop and exit 0; all three fio jobs report zero errors. System and user service snapshots surrounding CPU load match. These are scoped results, not an overall node PASS; kernel warnings, SMART self-test support and the 24-hour observation remain relevant. The 24-hour observer and report updater were active at the follow-up.
+
+## 2026-11-28 20:26 follow-up
+
+The user approved the Herdr agent read request and the agent returned its local evidence review. Herdr agent creation, task delivery, status and result have thus been exercised locally; SSH detach, recovery and real multi-node behavior remain unverified. `orchestration/` contains a separate local-only SQLite lease/queue prototype; mock-node tests are not a distributed deployment, and its fencing does not stop external side effects. See `docs/orchestration.md`.
+
+At 20:26 KST both 24-hour observer and report updater were active; 1,160 samples recorded no observed service or Drive-mount outages. `tools/review_stability.py` reads existing observation evidence and does not declare PASS. See `docs/step10-followup.md` for deferred KVM, SSH and Drive procedures. The completion marker cannot be expected before 2026-11-29 01:06 KST.
+
+The team package step was added but not applied. An offline checker for existing smoke evidence passed synthetic tests; it does not prove isolation. See `docs/team-node.md` and `docs/research-environment.md`. No new load, VM, container, service interruption or privileged apply was started during this follow-up.
+
+## 2026-11-28 20:49 follow-up
+
+The 24-hour observer and report updater remained active at 20:49 KST; no completed marker yet. New post-observation KVM initialization, authorized SSH and fixed local Drive-path checks are prepared under `tools/step10/`; read `docs/step10-followup.md` for strict scope, preconditions and limits. None of those actual checks has been run.
+
+Herdr's real local agent CLI was exercised with a separate new Codex agent and two consecutive prompts/responses; `integrations/herdr/agent.sh` provides a minimal wrapper. No remote machines were configured or contacted. Use existing Herdr/CLI session features first; the separately preserved SQLite queue prototype is not the production path. Claude authentication, SSH disconnect and recovery remain unverified.
+
+Read-only package audits ran without changes. Opt-in Ubuntu base and research package playbooks have only had syntax and audit tests; no APT apply or clean-node repeat has run. The existing host C compiler and GDB successfully handled a trivial local sanitizer-enabled program; this is not an isolation or fuzzing test. Refer to the committed history and status for the precise scope.
