@@ -1,6 +1,6 @@
 # WT infrastructure status
 
-Checkpoint: 2026-11-28 13:22 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
+Checkpoint: 2026-11-28 13:31 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
 
 | Area | Status | Evidence / scope |
 |---|---|---|
@@ -12,6 +12,6 @@ Checkpoint: 2026-11-28 13:22 KST. Percent completion is not estimated without an
 | STEP 10 24-hour stability | RUNNING | Started 01:06 KST on 2026-11-28; local observation is not a completed 24-hour pass or an SSH/Drive fault-injection test. |
 | STEP 11 Herdr | PARTIAL | Stable binary installed and hash checked; user-level Ansible installation tested in fresh and existing directories with repeat idempotency. Session control, collaboration and recovery remain unverified. |
 | STEP 12 harness | BLOCKED | A reusable benign local-input smoke script was executed under the agent account in a resource-limited rootless network-none container; this is not a complete research harness. |
-| Team node automation | PARTIAL | `bootstrap.sh` preflight, service account/storage role and pinned user-level Herdr installer prepared; Herdr fresh-directory and repeat tests passed. A fresh Ubuntu guest under QEMU TCG is running the storage role and repeat/idempotency test; full setup is not yet implemented. |
+| Team node automation | PARTIAL | `bootstrap.sh` preflight, service account/storage role and pinned user-level Herdr installer prepared; Herdr fresh-directory and repeat tests passed. Fresh Ubuntu QEMU TCG guest storage check/apply succeeded and repeat reported changed=0. The post-check exposed a missing-HOME bug; a fix passed a local no-HOME check and is queued for clean-guest and snapshot retest. Full setup is not implemented. |
 
 Current changes are on `docs/step10-validation-progress`, with [draft PR #4](https://github.com/whatevertakes/wt-infra/pull/4), not main. See `TASKS.md`, `BLOCKERS.md`, `DECISIONS.md`, `HANDOFF.md` and `OVERNIGHT_REPORT.md`.
