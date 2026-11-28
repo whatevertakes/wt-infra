@@ -6,7 +6,7 @@
   vars_files:
     - ../vars/herdr-release.yml
   vars:
-    wt_herdr_bin_dir: "{{ ansible_facts['env']['HOME'] }}/.local/bin"
+    wt_herdr_bin_dir: "{{ ansible_facts['user_dir'] }}/.local/bin"
     wt_herdr_binary: "{{ wt_herdr_bin_dir }}/herdr"
   tasks:
     - name: Require explicit opt-in and supported host
@@ -16,7 +16,7 @@
           - ansible_facts['system'] == 'Linux'
           - ansible_facts['architecture'] in wt_herdr_assets
           - ansible_facts['user_id'] != 'root'
-          - ansible_facts['env']['HOME'] is match('^/')
+          - ansible_facts['user_dir'] is match('^/')
         fail_msg: Herdr installation requires a non-root Linux user, supported architecture and explicit opt-in.
     - name: Inspect existing executable without following symlinks
       ansible.builtin.stat:

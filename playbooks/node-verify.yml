@@ -34,7 +34,7 @@
       register: wt_storage
     - name: Inspect user-level Herdr executable without starting a session
       ansible.builtin.stat:
-        path: "{{ ansible_facts['env']['HOME'] }}/.local/bin/herdr"
+        path: "{{ ansible_facts['user_dir'] }}/.local/bin/herdr"
         follow: false
         checksum_algorithm: sha256
       register: wt_herdr
