@@ -2,12 +2,15 @@
 """After observer review, test committed repo in a new isolated Ubuntu TCG guest."""
 import argparse
 import datetime
+import fcntl
 import glob
 import hashlib
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -26,6 +29,33 @@ tar -xf /mnt/wtseed/repo.tar -C /opt/wt-offline || exit 1
 tar -xf /mnt/wtseed/ansible.tar -C /opt/wt-ansible || exit 1
 cd /opt/wt-offline
 export ANSIBLE_CONFIG=/opt/wt-offline/ansible.cfg
+if [ "${1:-full}" = packages-install ]; then
+ # Disposable guest only: replace sources, not host settings, with the signed
+ # Ubuntu repository on the read-only second virtual CD. Never disable APT auth.
+ mkdir -p /mnt/wtapt /opt/wt-original-apt-sources
+ if [ -L /etc/apt/sources.list.d ] || [ ! -d /etc/apt/sources.list.d ]; then echo 'WT_APT_SOURCE_DIR_UNSAFE'; exit 1; fi
+ mapfile -t apt_devices < <(blkid -t LABEL=WTAPT -o device)
+ if [ "${#apt_devices[@]}" -ne 1 ]; then echo 'WT_APT_MEDIA_AMBIGUOUS'; exit 1; fi
+ mount -o ro "${apt_devices[0]}" /mnt/wtapt || exit 1
+ for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if [ -L "$source" ]; then echo 'WT_APT_SOURCE_SYMLINK'; exit 1; fi
+  if [ -e "$source" ] && [ ! -f "$source" ]; then echo 'WT_APT_SOURCE_NOT_REGULAR'; exit 1; fi
+  if [ -f "$source" ]; then mv -- "$source" /opt/wt-original-apt-sources/ || exit 1; fi
+ done
+ cp /mnt/wtseed/wt-offline.list /etc/apt/sources.list.d/wt-offline.list || exit 1
+ for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if [ -e "$source" ] || [ -L "$source" ]; then
+   [ "$source" = /etc/apt/sources.list.d/wt-offline.list ] || exit 1
+  fi
+ done
+ printf 'Acquire::By-Hash "false";\nAcquire::CompressionTypes::Order { "uncompressed"; };\n' > /etc/apt/apt.conf.d/99wt-offline
+ echo 'WT_APT_UPDATE_BEGIN'
+ LC_ALL=C timeout 180s apt-get -o APT::Update::Error-Mode=any update
+ rc=$?
+ echo "WT_APT_UPDATE_EXIT=$rc"
+ echo 'WT_APT_UPDATE_END'
+ [ "$rc" -eq 0 ] || exit 1
+fi
 run() {
  label="$1"; shift
  /opt/wt-ansible/bin/python /opt/wt-ansible/bin/ansible-playbook "$@" > "/tmp/$label.log" 2>&1
@@ -33,10 +63,11 @@ run() {
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
  case "$label" in
-  verify|packages_audit|research_audit)
+  verify|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
    echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
+ return "$rc"
 }
 if [ "${1:-full}" = full ]; then
 run audit playbooks/node-preflight.yml
@@ -49,6 +80,15 @@ run baseline_repeat playbooks/configure.yml -e wt_apply_base=true
 fi
 run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install
 run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install
+if [ "${1:-full}" = packages-install ]; then
+ # Stop immediately on failure: no later apply should run after a failed check.
+ run packages_check playbooks/node-packages.yml --check --diff -e wt_apply_packages=true || exit 1
+ run packages_apply playbooks/node-packages.yml -e wt_apply_packages=true || exit 1
+ run packages_repeat playbooks/node-packages.yml -e wt_apply_packages=true || exit 1
+ run research_check playbooks/research-packages.yml --check --diff -e wt_apply_research_packages=true || exit 1
+ run research_apply playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
+ run research_repeat playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
+fi
 # Package names and dependencies, not credentials; serial evidence must remain private.
 # Capture the complete installed package set so an offline dependency resolver can
 # use the guest's real starting state rather than the host's package database.
@@ -109,18 +149,9 @@ def tctl():
             pass
     raise RuntimeError('Tctl sensor missing; no load test started')
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--observation', type=Path, required=True)
-    p.add_argument('--observation-reviewed', action='store_true')
-    p.add_argument('--packages-only', action='store_true', help='audit offline package inventory only; do not install packages or apply node roles')
-    p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
-    a = p.parse_args()
-    require_completed_observation(a.observation, a.observation_reviewed)
-    if not a.evidence_parent.is_dir():
-        raise ValueError('evidence parent must exist')
-    if shutil.disk_usage(a.evidence_parent).free < 20 * 1024**3:
-        raise RuntimeError('less than 20 GiB free in evidence filesystem')
+def assert_no_load():
+    # The flock below coordinates only instances of this runner. Other QEMU or
+    # stress processes do not take it, so check both before and after ISO prep.
     for process in Path('/proc').iterdir():
         if not process.name.isdigit():
             continue
@@ -130,6 +161,71 @@ def main():
             continue
         if name.startswith('qemu-system') or name in ('stress-ng', 'memtester', 'fio'):
             raise RuntimeError('an existing VM or load test is active; do not overlap')
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--observation', type=Path, required=True)
+    p.add_argument('--observation-reviewed', action='store_true')
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument('--packages-only', action='store_true', help='audit offline package inventory only; do not install packages or apply node roles')
+    modes.add_argument('--offline-repo', type=Path, help='verified signed Ubuntu file repository to install packages in the disposable guest')
+    p.add_argument('--repo-reviewed', action='store_true', help='confirm repository indexes and complete deb bundle were verified before the VM test')
+    p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
+    a = p.parse_args()
+    require_completed_observation(a.observation, a.observation_reviewed)
+    sources = []
+    if a.offline_repo:
+        if not a.repo_reviewed:
+            raise ValueError('signed indexes and complete package bundle must be reviewed before VM test')
+        repo = a.offline_repo.resolve(strict=True)
+        if not repo.is_dir():
+            raise ValueError('offline repository must be a directory')
+        repo_bytes = 0
+        for entry in repo.rglob('*'):
+            info = entry.lstat()
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+                raise ValueError('offline repository must contain only directories and regular files')
+            if stat.S_ISREG(info.st_mode):
+                repo_bytes += info.st_size
+                if repo_bytes > 2 * 1024**3:
+                    raise ValueError('offline repository exceeds the 2 GiB limit')
+        dists = repo / 'dists'
+        if not dists.is_dir():
+            raise ValueError('offline repository dists directory missing')
+        for suite in sorted(dists.iterdir()):
+            if not suite.is_dir() or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', suite.name):
+                raise ValueError('invalid suite name in offline repository')
+            inrelease = suite / 'InRelease'
+            if not inrelease.is_file():
+                raise ValueError(f'signed InRelease missing for {suite.name}')
+            run(['gpgv', '--keyring', '/usr/share/keyrings/ubuntu-archive-keyring.gpg', str(inrelease)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            components = []
+            for component in sorted(suite.iterdir()):
+                if not component.is_dir():
+                    continue
+                if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', component.name):
+                    raise ValueError('invalid repository component')
+                if (component / 'binary-amd64/Packages').is_file():
+                    components.append(component.name)
+            if not components:
+                raise ValueError(f'no amd64 Packages index for {suite.name}')
+            sources.append('deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg arch=amd64] file:/mnt/wtapt ' + suite.name + ' ' + ' '.join(components))
+        if not sources:
+            raise ValueError('offline repository has no suites')
+    if not a.evidence_parent.is_dir():
+        raise ValueError('evidence parent must exist')
+    if shutil.disk_usage(a.evidence_parent).free < 20 * 1024**3:
+        raise RuntimeError('less than 20 GiB free in evidence filesystem')
+    # Advisory lock is held through VM exit; it coordinates this runner only.
+    lock_fd = os.open(a.evidence_parent / '.wt-clean-guest.lock',
+                      os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        raise RuntimeError('another instance of this runner holds the evidence lock')
+    assert_no_load()
     sensor = tctl()
     if not 0 < int(sensor.read_text()) < 90000:
         raise RuntimeError('temperature not within limits')
@@ -151,19 +247,33 @@ def main():
     os.chmod(output, 0o700)
     print('Evidence directory:', output, flush=True)
     (output / 'commit.txt').write_text(commit + '\n')
-    (output / 'mode.txt').write_text(('packages-only' if a.packages_only else 'full') + '\n')
+    guest_mode = 'packages-install' if a.offline_repo else ('packages-only' if a.packages_only else 'full')
+    (output / 'mode.txt').write_text(guest_mode + '\n')
     seed = output / 'seed'; seed.mkdir()
     with (seed / 'repo.tar').open('wb') as f:
         run(['git', '-C', str(REPO), 'archive', commit], stdout=f)
     shutil.copyfile(ASSETS / 'seed-enhanced/ansible.tar', seed / 'ansible.tar')
     (seed / 'guest-test.sh').write_text(GUEST)
     (seed / 'meta-data').write_text('instance-id: wt-' + output.name + '\nlocal-hostname: wt-vm-test\n')
-    guest_mode = 'packages-only' if a.packages_only else 'full'
-    (seed / 'user-data').write_text('#cloud-config\nnetwork:\n  config: disabled\nruncmd:\n  - [ mkdir, -p, /mnt/wtseed ]\n  - [ mount, -o, ro, /dev/sr0, /mnt/wtseed ]\n  - [ bash, /mnt/wtseed/guest-test.sh, ' + guest_mode + ' ]\n  - [ poweroff ]\n')
+    if sources:
+        (seed / 'wt-offline.list').write_text('\n'.join(sources) + '\n')
+    (seed / 'user-data').write_text('#cloud-config\nnetwork:\n  config: disabled\nruncmd:\n  - |\n    mkdir -p /mnt/wtseed\n    set -- $(blkid -t LABEL=cidata -o device)\n    if [ "$#" -ne 1 ]; then echo WT_SEED_MEDIA_AMBIGUOUS > /dev/ttyS0; exit 1; fi\n    mount -o ro "$1" /mnt/wtseed || exit 1\n    bash /mnt/wtseed/guest-test.sh ' + guest_mode + '\n    poweroff\n')
     run(['xorriso', '-as', 'mkisofs', '-quiet', '-output', str(output/'seed.iso'), '-volid', 'cidata', '-joliet', '-rock', str(seed)])
     run(['qemu-img', 'create', '-f', 'qcow2', '-F', 'qcow2', '-b', str(image.resolve()), str(output/'guest.qcow2'), '12G'], stdout=subprocess.DEVNULL)
     shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd', output/'vars.fd')
+    if a.offline_repo:
+        run(['xorriso', '-as', 'mkisofs', '-quiet', '-output', str(output/'packages.iso'), '-volid', 'WTAPT', '-joliet', '-rock', str(repo)], timeout=300)
+        if shutil.disk_usage(output).free < 10 * 1024**3:
+            raise RuntimeError('free disk space below 10 GiB after repository ISO creation')
+        digest = hashlib.sha256()
+        with (output / 'packages.iso').open('rb') as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b''):
+                digest.update(chunk)
+        (output / 'packages-iso.sha256').write_text(digest.hexdigest() + '  packages.iso\n')
     cmd = ['qemu-system-x86_64', '-machine', 'q35,accel=tcg', '-cpu', 'max', '-smp', '2', '-m', '2048', '-nic', 'none', '-display', 'none', '-monitor', 'none', '-serial', 'file:' + str(output/'serial.log'), '-no-reboot', '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', 'if=pflash,format=raw,file=' + str(output/'vars.fd'), '-drive', 'if=virtio,format=qcow2,file=' + str(output/'guest.qcow2'), '-cdrom', str(output/'seed.iso')]
+    if a.offline_repo:
+        cmd += ['-drive', 'if=ide,index=3,file=' + str(output/'packages.iso') + ',media=cdrom,readonly=on']
+    assert_no_load()  # Recheck after the potentially lengthy repository ISO build.
     with (output/'qemu-error.log').open('w') as errors, (output/'samples.csv').open('w', buffering=1) as samples:
         samples.write('timestamp,tctl_millic,memavailable_kib,swapused_kib,free_bytes\n')
         child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=errors, start_new_session=True)
@@ -192,11 +302,18 @@ def main():
         (output/'host-result.txt').write_text(str(status) + '\n')
     serial = (output/'serial.log').read_text(errors='replace') if (output/'serial.log').exists() else ''
     labels = ['packages_audit', 'research_audit']
-    if not a.packages_only:
+    if guest_mode == 'full':
         labels += ['audit','storage_check','storage_apply','storage_repeat','baseline_check','baseline_apply','baseline_repeat','verify']
     evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
                 'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
                 'WT_APT_SIMULATE_BEGIN', 'WT_APT_SIMULATE_EXIT=', 'WT_APT_SIMULATE_END']
+    if a.offline_repo:
+        labels += ['packages_check', 'packages_apply', 'packages_repeat', 'research_check', 'research_apply', 'research_repeat']
+        evidence += ['WT_APT_UPDATE_EXIT=0']
+        for repeat in ('packages_repeat', 'research_repeat'):
+            match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
+            if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
+                raise RuntimeError(f'{repeat} did not report changed=0 and failed=0')
     if a.packages_only:
         evidence += ['WT_DPKG_RAW_GZIP_BASE64_BEGIN', 'WT_DPKG_RAW_GZIP_BASE64_EXIT=0',
                      'WT_DPKG_RAW_GZIP_BASE64_END', 'WT_DPKG_ARCH_BEGIN', 'WT_DPKG_ARCH_EXIT=0',
@@ -204,7 +321,12 @@ def main():
                      'WT_APT_SOURCES_BEGIN', 'WT_APT_SOURCES_END']
     if child.returncode or reason or 'WT_VM_TEST_END' not in serial or any('WT_' + label + '_EXIT=0' not in serial for label in labels) or any(marker not in serial for marker in evidence):
         raise RuntimeError('guest did not complete all scoped checks; inspect retained logs')
-    print('Guest commands completed. Package checks were audits only; no package installation was tested. Inspect package simulation exit and output; no full-node PASS is implied.' if a.packages_only else 'Guest commands completed. Package checks were audits only; no package installation was tested. Inspect repeat changed counts and each verify result; no full-node PASS is implied.')
+    if a.offline_repo:
+        print('Offline package check/apply/repeat completed with changed=0 on repeat. Review logs and package versions; this is not a full-node PASS.')
+    elif a.packages_only:
+        print('Guest package audits completed; package installation was not tested. Review simulation output.')
+    else:
+        print('Guest commands completed. Package checks were audits only; inspect repeat changed counts and verify results; no full-node PASS is implied.')
 
 if __name__ == '__main__':
     try: main()
