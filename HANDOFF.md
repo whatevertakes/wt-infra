@@ -41,3 +41,11 @@ The 24-hour observer and report updater remained active at 20:49 KST; no complet
 Herdr's real local agent CLI was exercised with a separate new Codex agent and two consecutive prompts/responses; `integrations/herdr/agent.sh` provides a minimal wrapper. No remote machines were configured or contacted. Use existing Herdr/CLI session features first; the separately preserved SQLite queue prototype is not the production path. Claude authentication, SSH disconnect and recovery remain unverified.
 
 Read-only package audits ran without changes. Opt-in Ubuntu base and research package playbooks have only had syntax and audit tests; no APT apply or clean-node repeat has run. The existing host C compiler and GDB successfully handled a trivial local sanitizer-enabled program; this is not an isolation or fuzzing test. Refer to the committed history and status for the precise scope.
+
+## 2026-11-28 23:44 follow-up
+
+Both observation services were active, with 1,359 samples and no observed sampled service or Drive-mount outages; completion remains pending. Tailscale reports online peers, but their identity and authorization have not been established and no peer was contacted.
+
+`tools/local-copy.sh` now backs up and restores an explicitly selected local directory into a new destination with private permission bits. Temporary fixture backup/restore and refusal checks passed; permissions are intentionally not preserved and this is neither off-host backup nor application-consistent disaster recovery. The pinned Herdr installer now avoids redownload of an existing matching binary, rejects direct installation-path symlinks and restores a verified binary's executable mode; its check and an isolated mode-repair test passed.
+
+A fixed benign local C container build smoke was prepared under `examples/local-harness/`; the running observation marker prevents execution until reviewed. It rejects image-declared volumes and unexpected mounts; mock checks passed, but no actual container or isolation verification was run. The Herdr wrapper can wait for an existing turn without resubmitting; this has not validated disconnect recovery.
