@@ -10,3 +10,4 @@
 
 - **PARTIAL: SMART self-test log.** The approved full SMART command reports healthy overall status and zero media errors but exits 4 because the NVMe self-test log command reports Invalid Field. The file-based I/O checks completed; device self-test-log support is not verified.
 - **PARTIAL: filesystem warning.** During the RAM test the kernel logged an unclean FAT filesystem warning for a separate Windows-disk partition. Its cause was not established. No repair or disk modification was attempted.
+- **PARTIAL: end-to-end SSH observation.** A same-node `tailscale ssh` attempt was refused; this is not evidence that SSH from an authorized remote peer is broken, and no peer-to-reference connection was tested in that attempt. Validate from an authorized second node before claiming a 24-hour SSH round trip.

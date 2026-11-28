@@ -5,7 +5,7 @@
 - [x] Check approved SMART and KVM host diagnostics; validate rootless cgroup configuration and network-none interface under `wt-agent`.
 - [x] Install and checksum Herdr stable as ordinary user; create portable preflight and initial storage role. Test pinned Herdr user installer in an empty directory, repeat it and check refusal to replace a different binary.
 - [ ] Review CPU and mixed-load logs, kernel warnings, temperatures and service changes. Review the completed privileged 16 GiB RAM repeat and watchdog; previous unprivileged run locked only 3962 MiB. Review fio results and SMART warning.
-- [ ] Complete 24-hour elapsed time and inspect observations, end-to-end SSH and Drive failure independence.
+- [ ] Complete 24-hour elapsed time and inspect observations, end-to-end SSH from an authorized peer and Drive failure independence. A same-node Tailscale SSH attempt was refused and does not establish remote failure.
 - [x] Validate rootless Docker CPU throttling, memory limit OOM, PID fork denial, network-none configuration and selected host-path absence using a local benign workload.
 - [ ] Complete broader container isolation and network-egress validation without contacting external targets.
 - [ ] Review the running isolated Ubuntu QEMU TCG guest and snapshot-restore evidence; separately validate authorized KVM acceleration.
