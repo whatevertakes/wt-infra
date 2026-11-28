@@ -29,7 +29,7 @@ tar -xf /mnt/wtseed/repo.tar -C /opt/wt-offline || exit 1
 tar -xf /mnt/wtseed/ansible.tar -C /opt/wt-ansible || exit 1
 cd /opt/wt-offline
 export ANSIBLE_CONFIG=/opt/wt-offline/ansible.cfg
-if [ "${1:-full}" = packages-install ]; then
+if [ "${1:-full}" = packages-install ] || [ "${1:-full}" = full-offline ]; then
  # Disposable guest only: replace sources, not host settings, with the signed
  # Ubuntu repository on the read-only second virtual CD. Never disable APT auth.
  mkdir -p /mnt/wtapt /opt/wt-original-apt-sources
@@ -63,24 +63,24 @@ run() {
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
  case "$label" in
-  verify|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
+  verify|storage_repeat|baseline_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
    echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
  return "$rc"
 }
-if [ "${1:-full}" = full ]; then
-run audit playbooks/node-preflight.yml
-run storage_check playbooks/node-storage.yml --check --diff -e wt_apply_storage=true
-run storage_apply playbooks/node-storage.yml -e wt_apply_storage=true
-run storage_repeat playbooks/node-storage.yml -e wt_apply_storage=true
-run baseline_check playbooks/configure.yml --check --diff -e wt_apply_base=true
-run baseline_apply playbooks/configure.yml -e wt_apply_base=true
-run baseline_repeat playbooks/configure.yml -e wt_apply_base=true
+if [ "${1:-full}" = full ] || [ "${1:-full}" = full-offline ]; then
+run audit playbooks/node-preflight.yml || exit 1
+run storage_check playbooks/node-storage.yml --check --diff -e wt_apply_storage=true || exit 1
+run storage_apply playbooks/node-storage.yml -e wt_apply_storage=true || exit 1
+run storage_repeat playbooks/node-storage.yml -e wt_apply_storage=true || exit 1
+run baseline_check playbooks/configure.yml --check --diff -e wt_apply_base=true || exit 1
+run baseline_apply playbooks/configure.yml -e wt_apply_base=true || exit 1
+run baseline_repeat playbooks/configure.yml -e wt_apply_base=true || exit 1
 fi
-run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install
-run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install
-if [ "${1:-full}" = packages-install ]; then
+run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install || exit 1
+run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install || exit 1
+if [ "${1:-full}" = packages-install ] || [ "${1:-full}" = full-offline ]; then
  # Stop immediately on failure: no later apply should run after a failed check.
  run packages_check playbooks/node-packages.yml --check --diff -e wt_apply_packages=true || exit 1
  run packages_apply playbooks/node-packages.yml -e wt_apply_packages=true || exit 1
@@ -131,7 +131,7 @@ echo 'WT_APT_SIMULATE_BEGIN'
 LC_ALL=C timeout 60s apt-get --simulate --no-download --no-install-recommends install "${packages[@]}"
 echo "WT_APT_SIMULATE_EXIT=$?"
 echo 'WT_APT_SIMULATE_END'
-if [ "${1:-full}" = full ]; then run verify playbooks/node-verify.yml; fi
+if [ "${1:-full}" = full ] || [ "${1:-full}" = full-offline ]; then run verify playbooks/node-verify.yml || exit 1; fi
 printf 'WT_VM_TEST_END\n'
 '''
 
@@ -169,9 +169,12 @@ def main():
     modes = p.add_mutually_exclusive_group()
     modes.add_argument('--packages-only', action='store_true', help='audit offline package inventory only; do not install packages or apply node roles')
     modes.add_argument('--offline-repo', type=Path, help='verified signed Ubuntu file repository to install packages in the disposable guest')
+    p.add_argument('--full-offline', action='store_true', help='with --offline-repo also run storage, baseline and post-check in the same disposable guest')
     p.add_argument('--repo-reviewed', action='store_true', help='confirm repository indexes and complete deb bundle were verified before the VM test')
     p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
     a = p.parse_args()
+    if a.full_offline and not a.offline_repo:
+        raise ValueError('--full-offline requires --offline-repo')
     require_completed_observation(a.observation, a.observation_reviewed)
     sources = []
     if a.offline_repo:
@@ -247,7 +250,7 @@ def main():
     os.chmod(output, 0o700)
     print('Evidence directory:', output, flush=True)
     (output / 'commit.txt').write_text(commit + '\n')
-    guest_mode = 'packages-install' if a.offline_repo else ('packages-only' if a.packages_only else 'full')
+    guest_mode = ('full-offline' if a.full_offline else 'packages-install') if a.offline_repo else ('packages-only' if a.packages_only else 'full')
     (output / 'mode.txt').write_text(guest_mode + '\n')
     seed = output / 'seed'; seed.mkdir()
     with (seed / 'repo.tar').open('wb') as f:
@@ -302,7 +305,7 @@ def main():
         (output/'host-result.txt').write_text(str(status) + '\n')
     serial = (output/'serial.log').read_text(errors='replace') if (output/'serial.log').exists() else ''
     labels = ['packages_audit', 'research_audit']
-    if guest_mode == 'full':
+    if guest_mode in ('full', 'full-offline'):
         labels += ['audit','storage_check','storage_apply','storage_repeat','baseline_check','baseline_apply','baseline_repeat','verify']
     evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
                 'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
@@ -318,12 +321,15 @@ def main():
     if child.returncode or reason or 'WT_VM_TEST_END' not in serial or any('WT_' + label + '_EXIT=0' not in serial for label in labels) or any(marker not in serial for marker in evidence):
         raise RuntimeError('guest did not complete all scoped checks; inspect retained logs')
     if a.offline_repo:
-        for repeat in ('packages_repeat', 'research_repeat'):
+        repeats = ['packages_repeat', 'research_repeat']
+        if a.full_offline:
+            repeats += ['storage_repeat', 'baseline_repeat']
+        for repeat in repeats:
             match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
             if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
                 raise RuntimeError(f'{repeat} did not report changed=0 and failed=0')
     if a.offline_repo:
-        print('Offline package check/apply/repeat completed with changed=0 on repeat. Review logs and package versions; this is not a full-node PASS.')
+        print('Offline scoped check/apply/repeat completed with changed=0 on repeat. Review logs and each verify result; this is not a full-node PASS.')
     elif a.packages_only:
         print('Guest package audits completed; package installation was not tested. Review simulation output.')
     else:
