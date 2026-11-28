@@ -48,7 +48,7 @@ if [ "${1:-full}" = packages-install ]; then
    [ "$source" = /etc/apt/sources.list.d/wt-offline.list ] || exit 1
   fi
  done
- printf 'Acquire::By-Hash "false";\nAcquire::CompressionTypes::Order { "uncompressed"; };\n' > /etc/apt/apt.conf.d/99wt-offline
+ printf 'Acquire::By-Hash "false";\nAcquire::CompressionTypes::Order { "uncompressed"; };\nAcquire::IndexTargets::deb::CNF::DefaultEnabled "false";\n' > /etc/apt/apt.conf.d/99wt-offline
  echo 'WT_APT_UPDATE_BEGIN'
  LC_ALL=C timeout 180s apt-get -o APT::Update::Error-Mode=any update
  rc=$?
@@ -310,10 +310,6 @@ def main():
     if a.offline_repo:
         labels += ['packages_check', 'packages_apply', 'packages_repeat', 'research_check', 'research_apply', 'research_repeat']
         evidence += ['WT_APT_UPDATE_EXIT=0']
-        for repeat in ('packages_repeat', 'research_repeat'):
-            match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
-            if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
-                raise RuntimeError(f'{repeat} did not report changed=0 and failed=0')
     if a.packages_only:
         evidence += ['WT_DPKG_RAW_GZIP_BASE64_BEGIN', 'WT_DPKG_RAW_GZIP_BASE64_EXIT=0',
                      'WT_DPKG_RAW_GZIP_BASE64_END', 'WT_DPKG_ARCH_BEGIN', 'WT_DPKG_ARCH_EXIT=0',
@@ -321,6 +317,11 @@ def main():
                      'WT_APT_SOURCES_BEGIN', 'WT_APT_SOURCES_END']
     if child.returncode or reason or 'WT_VM_TEST_END' not in serial or any('WT_' + label + '_EXIT=0' not in serial for label in labels) or any(marker not in serial for marker in evidence):
         raise RuntimeError('guest did not complete all scoped checks; inspect retained logs')
+    if a.offline_repo:
+        for repeat in ('packages_repeat', 'research_repeat'):
+            match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
+            if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
+                raise RuntimeError(f'{repeat} did not report changed=0 and failed=0')
     if a.offline_repo:
         print('Offline package check/apply/repeat completed with changed=0 on repeat. Review logs and package versions; this is not a full-node PASS.')
     elif a.packages_only:
