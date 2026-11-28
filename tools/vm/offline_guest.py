@@ -38,6 +38,7 @@ run() {
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
 }
+if [ "${1:-full}" = full ]; then
 run audit playbooks/node-preflight.yml
 run storage_check playbooks/node-storage.yml --check --diff -e wt_apply_storage=true
 run storage_apply playbooks/node-storage.yml -e wt_apply_storage=true
@@ -45,6 +46,7 @@ run storage_repeat playbooks/node-storage.yml -e wt_apply_storage=true
 run baseline_check playbooks/configure.yml --check --diff -e wt_apply_base=true
 run baseline_apply playbooks/configure.yml -e wt_apply_base=true
 run baseline_repeat playbooks/configure.yml -e wt_apply_base=true
+fi
 run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install
 run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install
 # Package names and dependencies, not credentials; serial evidence must remain private.
@@ -54,6 +56,31 @@ echo 'WT_DPKG_STATUS_BEGIN'
 dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\t${db:Status-Abbrev}\t${Depends}\t${Pre-Depends}\n'
 echo "WT_DPKG_STATUS_EXIT=$?"
 echo 'WT_DPKG_STATUS_END'
+if [ "${1:-full}" = packages-only ]; then
+ # Exact local package status is needed for offline dependency resolution. Output
+ # belongs only in the private per-run serial file; never commit guest evidence.
+ echo 'WT_DPKG_RAW_GZIP_BASE64_BEGIN'
+ (set -o pipefail; gzip -c /var/lib/dpkg/status | base64 -w76)
+ echo "WT_DPKG_RAW_GZIP_BASE64_EXIT=$?"
+ echo 'WT_DPKG_RAW_GZIP_BASE64_END'
+ echo 'WT_DPKG_ARCH_BEGIN'
+ dpkg --print-architecture
+ echo "WT_DPKG_ARCH_EXIT=$?"
+ dpkg --print-foreign-architectures
+ echo "WT_DPKG_FOREIGN_ARCH_EXIT=$?"
+ echo 'WT_DPKG_ARCH_END'
+ # Sources can contain sensitive URLs. Do not print auth.conf, keys or secrets;
+ # never share this serial file without reviewing and redacting source contents.
+ echo 'WT_APT_SOURCES_BEGIN'
+ for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+  if [ -f "$source" ] && [ ! -L "$source" ]; then
+   printf 'WT_APT_SOURCE_FILE=%s\n' "$source"
+   cat -- "$source"
+   echo "WT_APT_SOURCE_EXIT=$?"
+  fi
+ done
+ echo 'WT_APT_SOURCES_END'
+fi
 packages=(ca-certificates curl git jq python3-venv build-essential cmake clang libclang-rt-dev gdb)
 echo 'WT_APT_POLICY_BEGIN'
 apt-cache policy "${packages[@]}"
@@ -64,7 +91,7 @@ echo 'WT_APT_SIMULATE_BEGIN'
 LC_ALL=C timeout 60s apt-get --simulate --no-download --no-install-recommends install "${packages[@]}"
 echo "WT_APT_SIMULATE_EXIT=$?"
 echo 'WT_APT_SIMULATE_END'
-run verify playbooks/node-verify.yml
+if [ "${1:-full}" = full ]; then run verify playbooks/node-verify.yml; fi
 printf 'WT_VM_TEST_END\n'
 '''
 
@@ -86,6 +113,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--observation', type=Path, required=True)
     p.add_argument('--observation-reviewed', action='store_true')
+    p.add_argument('--packages-only', action='store_true', help='audit offline package inventory only; do not install packages or apply node roles')
     p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
     a = p.parse_args()
     require_completed_observation(a.observation, a.observation_reviewed)
@@ -123,13 +151,15 @@ def main():
     os.chmod(output, 0o700)
     print('Evidence directory:', output, flush=True)
     (output / 'commit.txt').write_text(commit + '\n')
+    (output / 'mode.txt').write_text(('packages-only' if a.packages_only else 'full') + '\n')
     seed = output / 'seed'; seed.mkdir()
     with (seed / 'repo.tar').open('wb') as f:
         run(['git', '-C', str(REPO), 'archive', commit], stdout=f)
     shutil.copyfile(ASSETS / 'seed-enhanced/ansible.tar', seed / 'ansible.tar')
     (seed / 'guest-test.sh').write_text(GUEST)
     (seed / 'meta-data').write_text('instance-id: wt-' + output.name + '\nlocal-hostname: wt-vm-test\n')
-    (seed / 'user-data').write_text('#cloud-config\nnetwork:\n  config: disabled\nruncmd:\n  - [ mkdir, -p, /mnt/wtseed ]\n  - [ mount, -o, ro, /dev/sr0, /mnt/wtseed ]\n  - [ bash, /mnt/wtseed/guest-test.sh ]\n  - [ poweroff ]\n')
+    guest_mode = 'packages-only' if a.packages_only else 'full'
+    (seed / 'user-data').write_text('#cloud-config\nnetwork:\n  config: disabled\nruncmd:\n  - [ mkdir, -p, /mnt/wtseed ]\n  - [ mount, -o, ro, /dev/sr0, /mnt/wtseed ]\n  - [ bash, /mnt/wtseed/guest-test.sh, ' + guest_mode + ' ]\n  - [ poweroff ]\n')
     run(['xorriso', '-as', 'mkisofs', '-quiet', '-output', str(output/'seed.iso'), '-volid', 'cidata', '-joliet', '-rock', str(seed)])
     run(['qemu-img', 'create', '-f', 'qcow2', '-F', 'qcow2', '-b', str(image.resolve()), str(output/'guest.qcow2'), '12G'], stdout=subprocess.DEVNULL)
     shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd', output/'vars.fd')
@@ -161,10 +191,20 @@ def main():
         status = {'exit_code': child.returncode, 'reason': reason or 'none'}
         (output/'host-result.txt').write_text(str(status) + '\n')
     serial = (output/'serial.log').read_text(errors='replace') if (output/'serial.log').exists() else ''
-    labels = ['audit','storage_check','storage_apply','storage_repeat','baseline_check','baseline_apply','baseline_repeat','packages_audit','research_audit','verify']
-    if child.returncode or reason or 'WT_VM_TEST_END' not in serial or any('WT_' + label + '_EXIT=0' not in serial for label in labels):
+    labels = ['packages_audit', 'research_audit']
+    if not a.packages_only:
+        labels += ['audit','storage_check','storage_apply','storage_repeat','baseline_check','baseline_apply','baseline_repeat','verify']
+    evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
+                'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
+                'WT_APT_SIMULATE_BEGIN', 'WT_APT_SIMULATE_EXIT=', 'WT_APT_SIMULATE_END']
+    if a.packages_only:
+        evidence += ['WT_DPKG_RAW_GZIP_BASE64_BEGIN', 'WT_DPKG_RAW_GZIP_BASE64_EXIT=0',
+                     'WT_DPKG_RAW_GZIP_BASE64_END', 'WT_DPKG_ARCH_BEGIN', 'WT_DPKG_ARCH_EXIT=0',
+                     'WT_DPKG_FOREIGN_ARCH_EXIT=0', 'WT_DPKG_ARCH_END',
+                     'WT_APT_SOURCES_BEGIN', 'WT_APT_SOURCES_END']
+    if child.returncode or reason or 'WT_VM_TEST_END' not in serial or any('WT_' + label + '_EXIT=0' not in serial for label in labels) or any(marker not in serial for marker in evidence):
         raise RuntimeError('guest did not complete all scoped checks; inspect retained logs')
-    print('Guest commands completed. Package checks were audits only; no package installation was tested. Inspect repeat changed counts and each verify result; no full-node PASS is implied.')
+    print('Guest commands completed. Package checks were audits only; no package installation was tested. Inspect package simulation exit and output; no full-node PASS is implied.' if a.packages_only else 'Guest commands completed. Package checks were audits only; no package installation was tested. Inspect repeat changed counts and each verify result; no full-node PASS is implied.')
 
 if __name__ == '__main__':
     try: main()
