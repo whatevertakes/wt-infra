@@ -1,17 +1,17 @@
 # WT infrastructure status
 
-Checkpoint: 2026-11-28 13:15 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
+Checkpoint: 2026-11-28 13:22 KST. Percent completion is not estimated without an agreed denominator; the table reports evidence-based status. Live overnight results: `~/wt-validation/overnight/REPORT.md` on the reference node.
 
 | Area | Status | Evidence / scope |
 |---|---|---|
 | STEP 01–09 reference baseline | PARTIAL | Basic setup and reboot were previously checked; fresh team-node provisioning, backup restore and all cross-node paths remain open. |
 | STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. Initial RAM run examined only 3962 MiB; the privileged repeat locked and tested 16 GiB with exit 0, no reported failures, no swap or OOM. SSD file I/O and mixed test completed. |
 | STEP 10 rootless Docker | PARTIAL | `wt-agent` rootless CPU throttling, memory OOM enforcement, PID fork denial and network-none configuration checked; broader isolation and egress testing remain. |
-| STEP 10 KVM | PARTIAL | Host validation and read-only VM listing succeeded; actual guest boot, network isolation and snapshots untested. |
+| STEP 10 KVM | PARTIAL | Host validation and read-only VM listing succeeded; isolated Ubuntu guest provisioning and snapshot restore are running under QEMU TCG. KVM-accelerated guest operation remains untested. |
 | STEP 10 AI CLIs | PARTIAL | Codex login observed; Claude logged out; separate inference and service-account authentication untested. |
 | STEP 10 24-hour stability | RUNNING | Started 01:06 KST on 2026-11-28; local observation is not a completed 24-hour pass or an SSH/Drive fault-injection test. |
 | STEP 11 Herdr | PARTIAL | Stable binary installed and hash checked; user-level Ansible installation tested in fresh and existing directories with repeat idempotency. Session control, collaboration and recovery remain unverified. |
 | STEP 12 harness | BLOCKED | A reusable benign local-input smoke script was executed under the agent account in a resource-limited rootless network-none container; this is not a complete research harness. |
-| Team node automation | PARTIAL | `bootstrap.sh` preflight, service account/storage role and pinned user-level Herdr installer prepared; Herdr fresh-directory and repeat tests passed, but fresh VM and full setup remain untested. |
+| Team node automation | PARTIAL | `bootstrap.sh` preflight, service account/storage role and pinned user-level Herdr installer prepared; Herdr fresh-directory and repeat tests passed. A fresh Ubuntu guest under QEMU TCG is running the storage role and repeat/idempotency test; full setup is not yet implemented. |
 
 Current changes are on `docs/step10-validation-progress`, with [draft PR #4](https://github.com/whatevertakes/wt-infra/pull/4), not main. See `TASKS.md`, `BLOCKERS.md`, `DECISIONS.md`, `HANDOFF.md` and `OVERNIGHT_REPORT.md`.
