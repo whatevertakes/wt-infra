@@ -35,10 +35,13 @@ fi
 actual_image=$(docker_cmd image inspect "$image" --format '{{.Id}}')
 [[ $actual_image == "$image" ]] || { printf '%s\n' 'Image ID did not match.' >&2; exit 1; }
 # An image VOLUME would cause Docker to create writable anonymous storage.
-docker_cmd image inspect "$image" --format '{{json .Config.Volumes}}' | python3 -c '
+docker_cmd image inspect "$image" --format '{{json .Config}}' | python3 -c '
 import json, sys
 try:
-    volumes = json.load(sys.stdin)
+    config = json.load(sys.stdin)
+    if not isinstance(config, dict):
+        raise ValueError("invalid image config")
+    volumes = config.get("Volumes")
     if volumes is not None and volumes != {}:
         raise ValueError("image declares volumes")
 except (ValueError, TypeError) as exc:
@@ -53,7 +56,7 @@ sha256sum "$run_dir/local-target.c" > "$run_dir/source-sha256.txt"
 container_id=$(docker_cmd create --pull never --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --user 65534:65534 --cpus 0.25 \
   --memory 256m --memory-swap 256m --pids-limit 64 --shm-size 16m --log-driver none \
-  --tmpfs /work:rw,nosuid,nodev,size=32m,mode=1777 \
+  --tmpfs /work:rw,exec,nosuid,nodev,size=32m,mode=1777 \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777 \
   --mount "type=bind,src=$run_dir/local-target.c,dst=/input/target.c,readonly" \
   --workdir /work --entrypoint /bin/sh "$image" -c \
