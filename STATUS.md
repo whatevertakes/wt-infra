@@ -8,7 +8,7 @@ Checkpoint: 2026-11-28 13:31 KST. Percent completion is not estimated without an
 | STEP 10 CPU, RAM, SSD, combined load | RUNNING | CPU completed at 80.5°C maximum with 12 workers passed; workqueue warnings require review. Initial RAM run examined only 3962 MiB; the privileged repeat locked and tested 16 GiB with exit 0, no reported failures, no swap or OOM. SSD file I/O and mixed test completed. |
 | STEP 10 rootless Docker | PARTIAL | `wt-agent` rootless CPU throttling, memory OOM enforcement, PID fork denial and network-none configuration checked; broader isolation and egress testing remain. |
 | STEP 10 KVM | PARTIAL | Host validation and read-only VM listing succeeded; isolated Ubuntu guest provisioning and snapshot restore are running under QEMU TCG. KVM-accelerated guest operation remains untested. |
-| STEP 10 AI CLIs | PARTIAL | Codex login observed; Claude logged out; separate inference and service-account authentication untested. |
+| STEP 10 AI CLIs | PARTIAL | Codex ChatGPT login and one read-only-mode inference returned OK (17,162 reported tokens); Claude logged out; service-account authentication and sandbox enforcement remain untested. |
 | STEP 10 24-hour stability | RUNNING | Started 01:06 KST on 2026-11-28; local observation is not a completed 24-hour pass or an SSH/Drive fault-injection test. |
 | STEP 11 Herdr | PARTIAL | Stable binary installed and hash checked; user-level Ansible installation tested in fresh and existing directories with repeat idempotency. Session control, collaboration and recovery remain unverified. |
 | STEP 12 harness | BLOCKED | A reusable benign local-input smoke script was executed under the agent account in a resource-limited rootless network-none container; this is not a complete research harness. |

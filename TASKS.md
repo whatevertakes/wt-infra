@@ -9,7 +9,8 @@
 - [x] Validate rootless Docker CPU throttling, memory limit OOM, PID fork denial, network-none configuration and selected host-path absence using a local benign workload.
 - [ ] Complete broader container isolation and network-egress validation without contacting external targets.
 - [ ] Review the running isolated Ubuntu QEMU TCG guest and snapshot-restore evidence; separately validate authorized KVM acceleration.
-- [ ] Validate minimal Codex inference and Claude authentication without copying credentials or incurring extra payments.
+- [x] Make one Codex inference under the existing logged-in account; do not copy credentials.
+- [ ] Validate Claude authentication and separately assess the Codex sandbox warning; do not purchase additional usage.
 - [ ] Run Herdr tests from a legitimately Herdr-managed pane, without touching existing sessions; test local messaging, SSH detach, recovery and overhead.
 - [ ] Implement only missing durable distributed task semantics after native Herdr tests; verify on three ready nodes.
 - [x] Run a reusable harmless local-input container smoke test as the agent account; see `docs/research-smoke.md`.
