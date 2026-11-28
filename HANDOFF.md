@@ -57,3 +57,7 @@ The 24-hour observer completed: marker records 86400 monotonic seconds, 1,440 sa
 A fresh Ubuntu TCG guest was started with `tools/vm/offline_guest.py` using a unique evidence directory; inspect the running process and logs before starting another. The tool runs storage and baseline apply/repeat and package audits only, not package installation or full provisioning. KVM initialization is blocked by user permissions. A benign local fixture copy/restore and fixed local hash with a fake absent share succeeded; neither is off-host recovery nor actual Drive outage testing.
 
 A separate Herdr test session verified local client detach/reattach and preserved an agent response. Work-in-progress during detach, SSH disconnect, server restart, Claude, and real remote nodes remain unverified. The test session was retained.
+
+## 2026-11-29 actual rootless build
+
+A digest-pinned Docker Official GCC 13.5 image was fetched under the existing rootless service account. Initial build smoke failed because its work tmpfs was noexec; after setting explicit exec only on the bounded work tmpfs, the fixed C program compiled and ran with exit 0. A separate network-none probe observed loopback only, an empty route table, and no administrator home or Docker socket. Inspect recorded limits and evidence under the private service-account directory `/tmp/wt-agent-build-check.20UThbtc/evidence`; stopped test containers and the initial failure are retained. This does not establish hostile-code isolation.
