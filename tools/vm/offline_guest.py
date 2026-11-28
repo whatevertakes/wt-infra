@@ -48,7 +48,7 @@ if [ "${1:-full}" = packages-install ]; then
    [ "$source" = /etc/apt/sources.list.d/wt-offline.list ] || exit 1
   fi
  done
- printf 'Acquire::By-Hash "false";\nAcquire::CompressionTypes::Order { "uncompressed"; };\nAcquire::IndexTargets::deb::CNF::DefaultEnabled "false";\n' > /etc/apt/apt.conf.d/99wt-offline
+ printf 'Acquire::By-Hash "false";\nAcquire::CompressionTypes::Order { "uncompressed"; };\nAcquire::IndexTargets::deb::CNF::DefaultEnabled "false";\nAcquire::Languages "none";\nAcquire::IndexTargets::deb::DEP-11::DefaultEnabled "false";\nAcquire::IndexTargets::deb::DEP-11-icons-small::DefaultEnabled "false";\nAcquire::IndexTargets::deb::DEP-11-icons::DefaultEnabled "false";\nAcquire::IndexTargets::deb::DEP-11-icons-hidpi::DefaultEnabled "false";\n' > /etc/apt/apt.conf.d/99wt-offline
  echo 'WT_APT_UPDATE_BEGIN'
  LC_ALL=C timeout 180s apt-get -o APT::Update::Error-Mode=any update
  rc=$?
