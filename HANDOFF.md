@@ -61,3 +61,7 @@ A separate Herdr test session verified local client detach/reattach and preserve
 ## 2026-11-29 actual rootless build
 
 A digest-pinned Docker Official GCC 13.5 image was fetched under the existing rootless service account. Initial build smoke failed because its work tmpfs was noexec; after setting explicit exec only on the bounded work tmpfs, the fixed C program compiled and ran with exit 0. A separate network-none probe observed loopback only, an empty route table, and no administrator home or Docker socket. Inspect recorded limits and evidence under the private service-account directory `/tmp/wt-agent-build-check.20UThbtc/evidence`; stopped test containers and the initial failure are retained. This does not establish hostile-code isolation.
+
+## 2026-11-29 01:20 guest result
+
+Fresh no-network Ubuntu TCG guest `~/wt-validation/vm/ubuntu24/wt-clean-guest-9pxpmplx` completed with host exit 0 and no watchdog stop. Storage apply changed 6, repeat changed 0; baseline apply changed 2, repeat changed 0; base and research package audits returned 0. Verify reported supported OS, storage and service identity PASS, but headless boot, Herdr, Tailscale, Docker and monitoring PARTIAL. The run did not install packages or establish complete node provisioning. A second unique packages-only guest is running to collect the clean guest's package state and offline installation prerequisites; check running processes before starting another.
