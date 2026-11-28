@@ -23,3 +23,7 @@ For a disconnected client, reconnect through Herdr and inspect the existing sess
 ## Local execution evidence
 
 A new sibling pane was created without changing focus; Herdr started a new Codex agent there. The wrapper retrieved its idle status, delivered a no-tools prompt, observed `done`, and read the expected response. A second prompt in the same agent produced the expected follow-up response. The agent and pane remain present. These are real local CLI and Codex interactions; they do not validate remote delivery, disconnect recovery, session restart, usage limits, Claude, or resilience to concurrent dispatch. No external machine or target was contacted.
+
+## Reference-node local session recovery
+
+On 2026-11-29, a separate test-only Herdr session retained a shell PID and a variable across client detach and reattach. A test Codex agent also retained its completed response across local client detach and reattach. The agent was then exited normally with `/exit` and resumed through Herdr using the same Codex session ID; the previous response was visible and the resumed agent reproduced its marker. Existing user sessions, daemon and locks were not stopped. These observations do not prove the agent was working at the instant of detach, that forced agent termination or server restart recovers in-flight work, or that SSH disconnect and remote nodes work. The test session was retained for inspection.
