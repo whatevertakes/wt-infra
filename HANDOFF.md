@@ -85,3 +85,7 @@ A signed Ubuntu-only file repository was reconstructed and validated locally; 79
 ## 2026-11-29: authenticated offline guest package installation
 
 After two failed attempts caused by absent optional APT command-not-found and translation indexes, a unique third network-disabled Ubuntu TCG guest completed the authenticated file-repository APT update and both package playbooks. Base check/apply/repeat each exited 0; apply changed=1, repeat changed=0. Research check/apply/repeat each exited 0; apply changed=1, repeat changed=0. Host result exit 0, no watchdog stop, max sampled 68.75 C, swap 0. The prior failed attempts and final evidence are retained under `~/wt-validation/vm/ubuntu24/wt-clean-guest-{bzwsquyk,hbzrbkwl,cmwh0q3j}`. The bundle used Ubuntu archive-keyring signed metadata and independently verified package hashes; no host packages were installed. This validates selected package steps in a TCG guest, not a full node, KVM, SSH, login, or Tailscale enrollment.
+
+## 2026-11-29 combined guest run
+
+A new no-network, signed-offline-repository TCG guest is running at `~/wt-validation/vm/ubuntu24/wt-clean-guest-89ysh1mx`, using `--full-offline` to apply storage, baseline and both package steps in the same clean guest. Its independent 30-minute watchdog monitors host resources. Inspect process and evidence before starting another VM. Personal logins, Tailscale enrollment, rootless Docker, KVM and full team-node setup are not included.
