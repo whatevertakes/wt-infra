@@ -1,0 +1,23 @@
+# Herdr agent handoff
+
+This integrates the installed Herdr CLI rather than implementing a second session manager or queue. On the reference host the installed client and server both reported 0.9.5 and protocol 22. Its `agent start`, `get`, `prompt --wait`, and `read` commands support one agent's task and follow-up; `agent wait` reports lifecycle state, not completion of an identified job. `herdr api schema --json` exposes a protocol event schema and `herdr api snapshot` shows state, but this adapter does not subscribe to or retain events. No durable job ownership, result storage or exactly-once execution is provided. SQLite's separate local prototype is not required for this path and is not a deployed distributed coordinator.
+
+From an actual Herdr pane (`HERDR_ENV=1`), after reading the installed `herdr --skill`, create an available sibling pane using Herdr's documented commands. Keep `--no-focus` and preserve existing user panes. Use its returned explicit pane ID to start a uniquely named agent, then deliver work:
+
+```sh
+integrations/herdr/agent.sh start AGENT_NAME codex EXPLICIT_PANE_ID
+integrations/herdr/agent.sh status AGENT_NAME
+integrations/herdr/agent.sh send AGENT_NAME 'A bounded task and expected result' 120000
+integrations/herdr/agent.sh read AGENT_NAME
+integrations/herdr/agent.sh send AGENT_NAME 'Follow-up task' 120000
+```
+
+The wrapper delegates agent startup to the installed CLI, which requires an available shell pane. It refuses outside-pane use and requires an explicit agent name or pane ID. It checks for idle/done and interactive readiness before submitting, waits using Herdr, and reads recent output after an idle/done result. Output may include earlier turns and is not a structured, authenticated or durable result; verify the result and save approved artifacts separately. The target is supplied by the operator; inspect its pane and foreground process before use. Retained agent identity and an idle indication do not guarantee the agent is in the foreground. Do not dispatch concurrently to the same target: state inspection and submission are not atomic. No prompts are retried automatically. A timeout, disconnect or stalled submission may mean the prompt already arrived: inspect the actual agent and effects before deciding whether to retry. `blocked` requires human inspection; never answer a permission dialog automatically. Treat `unknown`, usage-limit messages and unrecognized screens as requiring human review. Prompts on the command line and output can be visible to other local processes or terminal logs; do not pass credentials.
+
+For a separately authorized saved Herdr machine, the same CLI supports `--machine SAVED_PROFILE` before the operation; it uses OpenSSH's existing credentials and Herdr's machine forwarding. Configure the profile only through the documented interactive setup with the remote owner; confirm the remote server and compatible versions. Discover targets on that machine and do not reuse local pane IDs. This wrapper's remote path has **not** been tested; the local machine list was empty and no peer was contacted. Never use raw SSH hostnames as saved profile selectors or automatically provision accounts or keys.
+
+For a disconnected client, reconnect through Herdr and inspect the existing session and task before dispatching anything else. Herdr sessions survive client detach, but process or host restart is not equivalent; supported sessions may require manual resume. The installed `codex resume SESSION_ID` and `claude --resume SESSION_ID` expose native conversation resume; inspect ownership and any running instance first, and preserve writer locks. Do not assume a session survived or replay unverified work. Usage exhaustion requires the account owner to wait for reset or choose another authorized account under its terms; do not purchase usage or copy credentials. Claude is currently unauthenticated and was not tested.
+
+## Local execution evidence
+
+A new sibling pane was created without changing focus; Herdr started a new Codex agent there. The wrapper retrieved its idle status, delivered a no-tools prompt, observed `done`, and read the expected response. A second prompt in the same agent produced the expected follow-up response. The agent and pane remain present. These are real local CLI and Codex interactions; they do not validate remote delivery, disconnect recovery, session restart, usage limits, Claude, or resilience to concurrent dispatch. No external machine or target was contacted.

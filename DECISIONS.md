@@ -6,3 +6,4 @@
 - Separate the research harness from orchestration. Do not treat account separation, an untested rootless container, or a failed bubblewrap probe as complete isolation.
 - Use existing OSS fuzzers after provenance, licensing and installation review. ARTEX was not installed or selected; its provenance and fit remain unresolved.
 - Team bootstrap is intentionally incremental: preflight plus an opt-in storage role, with separate personal authentication and no disk partitioning, firewall or boot changes. It is not an end-to-end installer yet.
+- Prefer Herdr's native agent and machine interfaces, each CLI's session resume, Tailscale/OpenSSH transport, and systemd lifecycle controls before adding an orchestration service. The existing local SQLite queue is experimental only and is not part of the operating path; revisit durable leases only if a demonstrated requirement cannot be met by native features. It neither authenticates workers nor fences external effects.
