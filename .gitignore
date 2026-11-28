@@ -7,3 +7,6 @@ inventories/private/
 artifacts/
 logs/
 .vault-pass
+
+__pycache__/
+*.py[cod]
