@@ -40,3 +40,7 @@ Four synthetic fixture tests passed locally with `python3 -m unittest discover -
 ## Reference host tool availability
 
 On 2026-11-28, the current user's PATH included `cc`, `make`, `cmake` and `gdb`; `clang` and `afl-fuzz` were not found. A trivial local C program compiled with the existing `cc` using AddressSanitizer and UndefinedBehaviorSanitizer, printed the expected output, and GDB read its symbols in batch mode. This is a toolchain availability check on benign local code, not a fuzzing, containment, crash-reproduction, package-provenance or performance validation. No packages were installed. Retest in the intended isolated environment before selecting a production toolchain.
+
+## Prepared build-and-run smoke
+
+A fixed, harmless C target and post-observation rootless container command are provided in [the local smoke README](../examples/local-harness/README.md). The command requires a pre-existing, reviewed toolchain image by exact local image ID and a reviewed observation marker. It rejects image-declared volumes, verifies Docker reports only the intended source bind, bounds `/work`, `/tmp` and `/dev/shm`, sets resource and network restrictions and retains local logs. Docker-provided `/proc`, `/sys` and `/dev` are subject to engine defaults, and the image and daemon must be trusted. This is preparation: the container build, effective limits and isolation have not yet been tested.
