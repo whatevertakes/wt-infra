@@ -93,3 +93,11 @@ A new no-network, signed-offline-repository TCG guest is running at `~/wt-valida
 ## 2026-11-29 combined guest result
 
 `~/wt-validation/vm/ubuntu24/wt-clean-guest-89ysh1mx` finished exit 0 without watchdog stop. Storage, baseline, base packages and research packages all ran in the same clean network-disabled TCG guest; each repeated apply reported changed=0 and failed=0. Post-check was PARTIAL for Herdr, headless target, Tailscale, Docker and node exporter; OS, storage and service identity passed. Host sampled max 69.25 C and swap 0. This is not a full team-node or KVM pass.
+
+## 2026-11-29 research and continuation follow-up
+
+`~/wt-validation/vm/ubuntu24/wt-fuzzer-guest-ekmqz032` is a separate no-network TCG overlay of a provisioned test guest. The benign target built with Clang 18.1.3 and libFuzzer/ASan/UBSan, completed 128 runs and exited 0; host max sampled 55.25 C and swap 0. This is not a KVM or hostile-code isolation pass.
+
+`integrations/codex-resume/` contains an opt-in worker for new dedicated CLI jobs, not the current interactive conversation. Real no-tools tests confirmed one completed job is not rerun, same-session follow-up and a transient systemd job; quota gating and interrupted-dispatch tests used synthetic fixtures. Independent review identified remaining session ownership and check-to-send races. Actual limit exhaustion/reset, reboot and Herdr mapping remain unverified; no production auto-resume or persistent service has been enabled.
+
+A separate unique TCG guest `wt-clean-guest-i_w81kgz` is currently testing the offline Herdr release and headless target after storage, baseline and package steps. Inspect process and private evidence before starting another VM.
