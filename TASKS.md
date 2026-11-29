@@ -12,8 +12,8 @@
 - [ ] Separately validate authorized KVM acceleration.
 - [x] Make one Codex inference under the existing logged-in account; do not copy credentials.
 - [ ] Validate Claude authentication and separately assess the Codex sandbox warning; do not purchase additional usage.
-- [ ] Continue Herdr tests: native CLI agent creation, two task submissions and results were observed locally; verify SSH detach, recovery and overhead.
-- [ ] Extend the local SQLite job/lease prototype only after defining authenticated transport and external-side-effect fencing; validate on three ready nodes. The mock-node tests do not validate a distributed deployment.
+- [ ] Continue Herdr tests: local agent task/result, client detach/reattach and normal CLI exit/resume were observed; verify SSH detach, interrupted in-flight work, server recovery and overhead.
+- [ ] Prefer native Herdr and SSH transport; revisit a durable queue only if a proven requirement remains. Real multi-node delivery is unverified.
 - [x] Run a reusable harmless local-input container smoke test as the agent account; see `docs/research-smoke.md`.
 - [ ] Establish a verified isolation boundary and select proven fuzzers.
 - [x] Validate storage and baseline roles on a fresh Ubuntu TCG guest and a snapshot-restored copy; both repeat applies changed 0.
