@@ -3,6 +3,9 @@
   hosts: all
   gather_facts: true
   become: true
+  vars:
+    wt_agent_user: wt-agent
+    wt_storage_root: /srv/wt
   tasks:
     - name: Summarize host capabilities
       ansible.builtin.debug:
@@ -29,9 +32,9 @@
         - {name: failed_services, argv: [systemctl, --failed, --no-pager]}
         - {name: time_sync, argv: [timedatectl, show, -p, NTPSynchronized, -p, LocalRTC]}
         - {name: firewall, argv: [ufw, status]}
-        - {name: agent_identity, argv: [id, wt-agent]}
-        - {name: agent_linger, argv: [loginctl, show-user, wt-agent, -p, Linger]}
-        - {name: storage, argv: [df, -hT, /srv/wt]}
+        - {name: agent_identity, argv: [id, '{{ wt_agent_user }}']}
+        - {name: agent_linger, argv: [loginctl, show-user, '{{ wt_agent_user }}', -p, Linger]}
+        - {name: storage, argv: [df, -hT, '{{ wt_storage_root }}']}
         - {name: virtualization, argv: [virt-host-validate, qemu]}
         - {name: package_holds, argv: [apt-mark, showhold]}
       register: wt_audit
@@ -57,9 +60,9 @@
         path: "{{ item }}"
         follow: false
       loop:
-        - /srv/wt
-        - /srv/wt/backups
-        - /var/lib/wt-agent
+        - "{{ wt_storage_root }}"
+        - "{{ wt_storage_root }}/backups"
+        - "/var/lib/{{ wt_agent_user }}"
         - /dev/kvm
         - /var/run/docker.sock
       register: wt_paths

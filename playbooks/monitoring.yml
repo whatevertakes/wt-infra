@@ -44,6 +44,8 @@
           - lm-sensors
           - htop
         state: present
+        update_cache: false
+        auto_install_module_deps: false
         install_recommends: false
         fail_on_autoremove: true
         policy_rc_d: 101
