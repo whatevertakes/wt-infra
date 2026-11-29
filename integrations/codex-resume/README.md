@@ -1,0 +1,16 @@
+# Opt-in Codex CLI continuation experiment
+
+This experimental worker owns a **new, dedicated non-interactive Codex CLI job**. It cannot adopt this interactive conversation, map or control a Herdr pane, guarantee exactly-once work, or recover a host reboot that interrupts an in-flight turn. It never buys credits, consumes reset credits, changes accounts or answers approval dialogs. Do not enable it for actual research until the rate-limit path has been tested against a real reset and independent review is complete.
+
+It records the actual thread ID, completed turn, prompt receipt and private JSONL output. It automatically considers a retry only after an explicit `usage_limit_exceeded` turn and a recent exhausted 300-minute or 10080-minute window with reset timestamps. It waits for all exhausted windows, reads a fresh app-server account snapshot, and requires ordinary usage availability and both known windows below their limits. Unknown extra pools, account limits, errors, later user input, or changed session state stop or delay execution. A persistent dispatch claim is written **before** launching Codex; a crash or ambiguous delivery requires manual inspection, never blind retry. This favors avoiding duplicate work over guaranteeing continuation. Restrict each job to one controller; do not manually resume it while the worker is active. External effects are not fenced.
+
+To prepare a new private job without starting it, create a private parent and supply a reviewed prompt file and trusted project directory:
+
+```sh
+mkdir -p -m 700 "$HOME/.local/state/wt-codex-resume"
+python3 integrations/codex-resume/worker.py "$HOME/.local/state/wt-codex-resume/JOB_NAME" --prepare --prompt-file /path/to/prompt.txt --cwd "$PWD" --sandbox read-only --max-resumes 2 --poll-seconds 300 --max-quota-checks 12
+```
+
+The user service template is provided but **is not installed or enabled**. To use it after review, install the worker to `~/.local/libexec/wt-codex-resume/worker.py` and the template to `~/.config/systemd/user/wt-codex-resume@.service`, without overwriting unrelated files. Then `systemctl --user daemon-reload`, `systemctl --user enable --now wt-codex-resume@JOB_NAME.service` activates only that job; `systemctl --user disable --now wt-codex-resume@JOB_NAME.service` disables it. Job names should contain only ASCII letters, digits, `_` and `-`. Restart registration survives reboot, but the user manager normally starts at login unless separately configured by the system owner. If reboot interrupts a turn, the worker stops for manual review because completion is ambiguous. Prompts, logs and session records may contain private data; keep their directories private.
+
+Reference tests: fresh rate-limit snapshot read without consuming resets; a dedicated no-tools Codex job completed, a second invocation did not rerun it, and a separate explicit same-thread follow-up verified prompt receipt and completion. Synthetic tests cover primary/weekly reset gating, unknown limits, and later user input. A transient user systemd unit successfully reopened a completed test job without incrementing attempts. No actual quota exhaustion/reset, boot recovery, active user intervention race, Herdr mapping, or production automatic resumption has been validated.

@@ -1,0 +1,12 @@
+[Unit]
+Description=Opt-in WT Codex continuation worker for job %i
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/libexec/wt-codex-resume/worker.py %h/.local/state/wt-codex-resume/%i
+Restart=on-abnormal
+RestartSec=30s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
