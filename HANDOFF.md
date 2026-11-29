@@ -153,3 +153,7 @@ Team deployment entry point is `docs/team-node-handoff.md`, with detailed role a
 ## 2026-11-29 20:35 GPU-only result and handover from Codex
 
 The Codex conversation ran out of usage while supervising the GPU run; Claude Code continued. The 30-minute GPU-only gpu-burn finished `reason=none exit=0`, `GPU 0: OK`, max 72 °C, power-capped at 160 W; see `docs/reference-node-observation-review.md`. The pending codex-resume marker/binary changes were committed after the six unit tests passed. Next required verification identified by the Codex deployment review: execute the manual rootless Docker guide (`docs/team-node.md`) verbatim in a disposable guest, compare rootful Docker state before/after, confirm refusal on conflict, and confirm user-service recovery after reboot.
+
+## 2026-11-29 manual Docker guide verbatim test
+
+The five command blocks in `docs/team-node.md` "Manual rootless Docker setup" were extracted from the file and run unchanged in a disposable TCG guest with the storage-role account shape, then reboot-tested. Both runs passed; rootful Docker state was unchanged and the guide's stop conditions trigger on a second attempt. Evidence: `~/wt-validation/vm/ubuntu24/wt-guide-verbatim-7jja3sk3/`, `wt-guide-reboot-45sl736j/`. Still unverified: real team nodes, Tailscale enrollment, authorized multi-node Herdr, actual Codex quota reset, combined CPU+GPU+SSD load.
