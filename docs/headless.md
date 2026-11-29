@@ -2,7 +2,7 @@
 
 ## Preconditions and scope
 
-Confirm administrator SSH from another device, wired network autoconnect without a GUI login, recovery console access and the existing boot target before applying. The playbook only sets the future systemd boot target, with explicit opt-in. It does not stop the current graphical session, reboot, change UEFI boot order, alter RTC, change credentials, or enable user lingering. Never copy EFI boot entry numbers between machines.
+Confirm administrator SSH from another device, wired network autoconnect without a GUI login, recovery console access and the existing boot target before applying. The playbook only sets the future systemd boot target and a console-blank kernel parameter (below), with explicit opt-in. It does not stop the current graphical session, reboot, change UEFI boot order, alter RTC, change credentials, or enable user lingering. Never copy EFI boot entry numbers between machines.
 
 ```bash
 systemctl get-default
@@ -10,7 +10,15 @@ ansible-playbook playbooks/headless.yml --syntax-check
 ansible-playbook playbooks/headless.yml --check --diff -K -e wt_apply_headless=true
 ```
 
-After separate administrator approval, apply without check mode. Reboot manually only after confirming no active research workload. To restore the GUI on a future boot, use `sudo systemctl set-default graphical.target` if that was the original target; a local console remains a recovery option.
+After separate administrator approval, apply without check mode.
+
+### Monitor stays dark after reboot
+
+The same playbook also installs `/etc/default/grub.d/99-wt-console-blank.cfg`, which appends `consoleblank=60` to the kernel command line and runs `update-grub`. After the next reboot the text console blanks 60 seconds after boot and the attached monitor receives no picture (it normally drops into standby), so a permanently connected monitor no longer shows a login prompt. Firmware and GRUB screens still appear briefly during boot. Change the delay with `-e wt_console_blank_seconds=N` (positive integer; `0` would disable blanking and is refused).
+
+Local recovery still works: press any key on an attached keyboard to wake the console. To roll back, `sudo rm /etc/default/grub.d/99-wt-console-blank.cfg && sudo update-grub`, then reboot. After a reboot confirm with `cat /sys/module/kernel/parameters/consoleblank` (expect `60`).
+
+Reference result (2026-11-29 KST, RTX 4060 Ti, two DisplayPort monitors attached): after `headless-apply` and a manual reboot, `/proc/cmdline` contained `consoleblank=60`, the parameter read `60`, and about one minute after boot both connected connectors reported `dpms=Off` in `/sys/class/drm/card1-DP-*/dpms` with `/sys/class/graphics/fb0/blank` at `1`. Remote access over Tailscale SSH worked throughout. Keyboard wake was not observed in this run. Reboot manually only after confirming no active research workload. To restore the GUI on a future boot, use `sudo systemctl set-default graphical.target` if that was the original target; a local console remains a recovery option.
 
 ## Optional personal Google Drive mount
 
