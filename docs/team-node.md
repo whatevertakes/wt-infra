@@ -120,12 +120,20 @@ After those checks, the following commands enable the service account's user man
 ```sh
 sudo loginctl enable-linger wt-agent
 wt_uid=$(id -u wt-agent)
+loginctl show-user wt-agent -p Linger --value
+systemctl status "user@${wt_uid}.service" --no-pager
+test -S "/run/user/$wt_uid/bus" && echo 'User bus ready'
+```
+
+Wait for the user manager to start. Proceed only when linger is `yes`, the manager is active and `User bus ready` is printed; if not, inspect the status and stop on failure. Then install the user service:
+
+```sh
 sudo -u wt-agent env HOME=/var/lib/wt-agent XDG_RUNTIME_DIR="/run/user/$wt_uid" \
   DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$wt_uid/bus" \
   dockerd-rootless-setuptool.sh install --force
 ```
 
-Allow the user manager and service time to start; if the bus is not available yet, inspect `loginctl show-user wt-agent` and `systemctl status user@${wt_uid}.service` and stop on failure. Verify the **explicit user socket** and look for `name=rootless` in the security options. This checks daemon operation, not the container isolation boundary.
+Allow the service time to start. Verify the **explicit user socket** and look for `name=rootless` in the security options. This checks daemon operation, not the container isolation boundary.
 
 ```sh
 sudo -u wt-agent env HOME=/var/lib/wt-agent XDG_RUNTIME_DIR="/run/user/$wt_uid" \
