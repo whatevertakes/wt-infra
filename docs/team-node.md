@@ -102,6 +102,19 @@ sudo -u wt-agent test ! -e /var/lib/wt-agent/.config/systemd/user/docker.service
 
 If the home differs, either use its verified path in **every** command below or stop. If either of the final checks does not print its message, stop and inspect the existing user configuration; this procedure is for a new rootless user installation and must not replace it. Check all local `/etc/subuid` and `/etc/subgid` allocations, including numeric-owner entries, before assigning a range. Service-account access to its Docker socket conveys authority over its rootless daemon and its resources; do not share it with untrusted jobs.
 
+If `wt-agent` has no allocation in **either** file, an administrator can reserve the example range `231072-296607` only after confirming these commands produce no output and checking any centrally managed allocations. If any line appears, select a different non-overlapping range and substitute both endpoints consistently. If either file already has an allocation for `wt-agent`, inspect it rather than adding another range blindly. The `usermod` action changes the two subordinate-ID files on this node and requires administrator authentication.
+
+```sh
+awk -F: '$1 == "wt-agent" {print FILENAME ":" $0}' /etc/subuid /etc/subgid
+awk -F: '$2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ && $2 < 296608 && $2 + $3 > 231072 {print FILENAME ":" $0}' /etc/subuid /etc/subgid
+getent passwd | awk -F: '$3 >= 231072 && $3 <= 296607 {print}'
+getent group | awk -F: '$3 >= 231072 && $3 <= 296607 {print}'
+# Only after all four commands print nothing and central allocations are checked:
+sudo usermod --add-subuids 231072-296607 --add-subgids 231072-296607 wt-agent
+```
+
+This is a manual example, not a concurrent-safe allocator. Check that both files contain the expected mapping afterwards. The example range is not a recommendation to use identical ranges across separate users on the same host.
+
 After those checks, the following commands enable the service account's user manager at boot and install the official rootless user service. They require `wt-agent`'s trusted home to be `/var/lib/wt-agent`; they do not disable, restart or modify the system Docker daemon or socket. `--force` is required when a system daemon is already running. The Docker tool writes a user unit and CLI context, starts the daemon, and can fail without rolling back its changes. On failure inspect the user journal and created files before any retry. Do not use this to replace an existing rootless service.
 
 ```sh
