@@ -38,6 +38,32 @@
         that:
           - wt_tailscale_apt_lists.stat.isdir | default(false)
           - not (wt_tailscale_apt_lists.stat.islnk | default(false))
+    - name: Inspect existing Tailscale service state without changing it
+      tags: [wt_tailscale_install]
+      ansible.builtin.command:
+        argv: [systemctl, is-enabled, tailscaled.service]
+      register: wt_tailscale_unit_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Inspect administrator-managed service paths
+      tags: [wt_tailscale_install]
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop:
+        - /etc/systemd/system/tailscaled.service
+        - /etc/systemd/system/multi-user.target.wants/tailscaled.service
+      register: wt_tailscale_unit_paths
+    - name: Refuse changes that could overwrite existing service policy
+      tags: [wt_tailscale_install]
+      ansible.builtin.assert:
+        that:
+          - wt_tailscale_unit_state.stdout | trim not in ['masked', 'masked-runtime']
+          - "'tailscale' in ansible_facts.packages or ((wt_tailscale_unit_paths.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | list | length) == 0 and (wt_tailscale_unit_paths.results | selectattr('stat.islnk', 'defined') | selectattr('stat.islnk') | list | length) == 0)"
+          - "wt_tailscale_offline_deb | length == 0 or 'tailscale' not in ansible_facts.packages or wt_tailscale_version in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)"
+          - "wt_tailscale_package == 'tailscale' or 'tailscale' not in ansible_facts.packages or wt_tailscale_package.split('=', 1)[1] in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)"
+        fail_msg: Existing Tailscale unit policy or version needs manual review; no package action was attempted.
     - name: Inspect pinned local Tailscale package
       tags: [wt_tailscale_install]
       ansible.builtin.stat:
@@ -58,7 +84,7 @@
         fail_msg: The offline package must be the pinned amd64 release.
       when: wt_tailscale_offline_deb | length > 0
     - name: Install pinned offline Tailscale package without requesting service start
-      tags: [wt_tailscale_install]
+      tags: [wt_tailscale_install, wt_tailscale_apply]
       become: true
       ansible.builtin.apt:
         deb: "{{ wt_tailscale_offline_deb }}"
@@ -69,7 +95,7 @@
         policy_rc_d: 101
       when: wt_tailscale_offline_deb | length > 0
     - name: Install selected Tailscale package without starting services
-      tags: [wt_tailscale_install]
+      tags: [wt_tailscale_install, wt_tailscale_apply]
       become: true
       ansible.builtin.apt:
         name: "{{ wt_tailscale_package }}"
