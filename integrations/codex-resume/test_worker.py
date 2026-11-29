@@ -14,7 +14,7 @@ spec.loader.exec_module(worker)
 
 class LimitTests(unittest.TestCase):
     def setUp(self):
-        self.err = {'error': {'codex_error_info': 'usage_limit_exceeded'}}
+        self.err = {'error': {'codex_error_info': 'usage_limit_exceeded'}, 'completed_at': 800}
         self.rates = {'primary': {'window_minutes': 300, 'used_percent': 100, 'resets_at': 1000},
                       'secondary': {'window_minutes': 10080, 'used_percent': 10, 'resets_at': 9000}}
         self.snapshot = {'ordinaryUsageAllowed': True, 'rateLimits': {'limitId': 'codex', 'spendControlReached': False,
@@ -32,6 +32,9 @@ class LimitTests(unittest.TestCase):
 
     def test_rejects_other_and_unverifiable_failure(self):
         with self.assertRaises(ValueError): worker.failure_reset({'error': {'codex_error_info': 'server_error'}}, self.rates, 900)
+        self.rates['primary']['resets_at'] = 799
+        with self.assertRaises(ValueError): worker.failure_reset(self.err, self.rates, 900)
+        self.rates['primary']['resets_at'] = 1000
         self.rates['primary']['used_percent'] = 99
         with self.assertRaises(ValueError): worker.failure_reset(self.err, self.rates, 900)
         self.assertFalse(worker.quota_ready({'ordinaryUsageAllowed': True}, 1001, 1000))

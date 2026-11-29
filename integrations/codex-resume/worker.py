@@ -112,6 +112,8 @@ def failure_reset(terminal, limits, now):
     error = terminal.get('error')
     if not isinstance(error, dict) or error.get('codex_error_info') != 'usage_limit_exceeded':
         raise ValueError('failure is not an explicit usage-limit error')
+    failed_at = terminal.get('completed_at')
+    if type(failed_at) is not int or failed_at <= 0 or failed_at > now + 60: raise ValueError('invalid failure timestamp')
     primary = limits.get('primary'); secondary = limits.get('secondary')
     if not isinstance(primary, dict) or primary.get('window_minutes') != 300: raise ValueError('five-hour window unavailable')
     if not isinstance(secondary, dict) or secondary.get('window_minutes') != 10080: raise ValueError('weekly window unavailable')
@@ -120,7 +122,7 @@ def failure_reset(terminal, limits, now):
         used, reset = w.get('used_percent'), w.get('resets_at')
         if type(used) not in (int, float) or not 0 <= used <= 100 or type(reset) is not int: raise ValueError('invalid limit window')
         if used >= 100:
-            if reset <= 0 or reset > now + 8*86400: raise ValueError('invalid reset')
+            if reset <= failed_at or reset > now + 8*86400: raise ValueError('invalid reset')
             exhausted.append(reset)
     if not exhausted: raise ValueError('no exhausted window evidenced')
     return max(exhausted)
