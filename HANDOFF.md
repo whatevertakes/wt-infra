@@ -105,3 +105,9 @@ A separate unique TCG guest `wt-clean-guest-i_w81kgz` is currently testing the o
 ## 2026-11-29 offline Herdr, headless and fuzzer follow-up
 
 `~/wt-validation/vm/ubuntu24/wt-clean-guest-i_w81kgz` completed exit 0. Storage, baseline, headless, base/research package, and non-root offline Herdr 0.9.5 checks/applies/repeats completed; all six repeats reported changed=0. Headless target was set but not reboot-tested. The root-run general verify's user-Herdr field was PARTIAL despite successful dedicated unprivileged role; Tailscale, Docker and monitoring remained PARTIAL. A new unique `wt-clean-guest-ckd29kz4` guest is currently testing those scoped steps plus monitoring using a signed Ubuntu offline repository; inspect process/evidence before another VM.
+
+## 2026-11-29 13:18 follow-up
+
+`wt-clean-guest-i_w81kgz` completed: storage, baseline, headless, base/research packages and offline unprivileged Herdr each repeated with changed=0. Headless boot was not tested after reboot; the root-run verification sees a different Herdr home and remains PARTIAL. A new unique `wt-clean-guest-ckd29kz4` QEMU guest is currently running the extended monitoring test using a separate signed offline repository; check running processes before another VM.
+
+`integrations/codex-resume/` is an unenabled experiment for new dedicated CLI jobs. Real harmless tests confirmed thread creation, prompt receipt, completion and normal same-thread follow-up, as well as a transient systemd start and completed-job non-reexecution. Quota-reset behavior and reboot recovery are fixture-tested only; session-level external ownership and check-to-send races remain. It is not applied to the current conversation or any research session.
