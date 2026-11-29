@@ -57,6 +57,14 @@ class LimitTests(unittest.TestCase):
                 worker.session_path = original
 
 
+    def test_exact_receipt_rejects_missing_or_duplicate_attempt(self):
+        marker = 'WT_ATTEMPT_123'
+        sent = 'original task\n\nExecution marker (metadata only): ' + marker + '\n'
+        worker.confirm_receipt([sent], sent, marker)
+        for texts in ([], [sent, sent], [sent, 'other ' + marker], ['original task']):
+            with self.assertRaises(ValueError):
+                worker.confirm_receipt(texts, sent, marker)
+
     def test_inflight_restart_stops_for_manual_review(self):
         with tempfile.TemporaryDirectory() as tmp:
             job = Path(tmp) / 'job'; job.mkdir(mode=0o700)

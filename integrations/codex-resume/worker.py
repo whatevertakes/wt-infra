@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -31,9 +32,9 @@ def save(path, state):
     finally: os.close(fd)
 
 
-def rate_snapshot(timeout=15):
+def rate_snapshot(binary="codex", timeout=15):
     """Read a fresh snapshot from an owned short-lived stdio app server; never mutate quota."""
-    proc = subprocess.Popen(['codex', 'app-server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    proc = subprocess.Popen([binary, 'app-server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, bufsize=1)
     lines = queue.Queue()
     def read():
@@ -128,10 +129,18 @@ def failure_reset(terminal, limits, now):
     return max(exhausted)
 
 
+def confirm_receipt(user_texts, sent_prompt, marker):
+    if sent_prompt.count(marker) != 1 or user_texts.count(sent_prompt) != 1:
+        raise ValueError('prompt receipt is missing or ambiguous')
+    if sum(marker in text for text in user_texts) != 1:
+        raise ValueError('attempt marker is missing or duplicated')
+
+
 def run_turn(state, path, prompt, first):
     state['phase'] = 'starting' if first else 'dispatching'
+    state['current_marker'] = 'WT_ATTEMPT_' + uuid.uuid4().hex
     save(path, state)  # Crash before or after submission is ambiguous and will not be retried.
-    args = ['codex', '-s', state['sandbox'], 'exec', '--json']
+    args = [state['codex_binary'], '-s', state['sandbox'], 'exec', '--json']
     if first: args += ['-C', state['cwd'], '-']
     else: args += ['resume', state['thread'], '-']
     logfile = path.parent / ('attempt-%02d.jsonl' % (state['attempts'] + 1))
@@ -140,7 +149,8 @@ def run_turn(state, path, prompt, first):
     with logfile.open('x') as out, errfile.open('x') as err:
         p = subprocess.Popen(args, cwd=state['cwd'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=err, text=True, bufsize=1)
-        p.stdin.write(prompt); p.stdin.close()
+        sent_prompt = prompt + '\n\nExecution marker (metadata only): ' + state['current_marker'] + '\n'
+        p.stdin.write(sent_prompt); p.stdin.close()
         seen_thread = None; started = False; completed = False
         for line in p.stdout:
             out.write(line); out.flush()
@@ -154,7 +164,7 @@ def run_turn(state, path, prompt, first):
         rc = p.wait()
     if not seen_thread: raise ValueError('thread ID not observed')
     turn, terminal, limits, user_texts = latest_result(seen_thread)
-    if user_texts.count(prompt) != 1: raise ValueError('prompt receipt is missing or ambiguous')
+    confirm_receipt(user_texts, sent_prompt, state['current_marker'])
     if not first and turn == state.get('last_turn'):
         raise ValueError('new turn was not observed in the session transcript')
     if rc == 0 and started and completed and terminal.get('error') is None:
@@ -185,15 +195,19 @@ def main():
         if not cwd.is_dir():raise ValueError('cwd must be directory')
         prompt=a.prompt_file.read_text()
         if not prompt.strip() or len(prompt.encode())>65536:raise ValueError('prompt empty or too large')
-        state={'version':1,'phase':'new','cwd':str(cwd),'sandbox':a.sandbox,'max_resumes':a.max_resumes,'poll_seconds':a.poll_seconds,'max_quota_checks':a.max_quota_checks,'attempts':0,'thread':None}
+        binary=shutil.which('codex')
+        if not binary: raise ValueError('codex binary not found')
+        state={'version':1,'phase':'new','cwd':str(cwd),'codex_binary':str(Path(binary).resolve()),'sandbox':a.sandbox,'max_resumes':a.max_resumes,'poll_seconds':a.poll_seconds,'max_quota_checks':a.max_quota_checks,'attempts':0,'thread':None}
         prompt_path=job/'prompt.txt'
         prompt_fd=os.open(prompt_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
         with os.fdopen(prompt_fd,'w') as f: f.write(prompt);f.flush();os.fsync(f.fileno())
         state['phase']='ready';save(path,state)
         if a.prepare: print(json.dumps({'phase':'ready','job':str(job)}));return 0
     else:
+        if path.is_symlink() or not path.is_file(): raise ValueError('state must be a regular file')
         state=json.loads(path.read_text())
     if state['phase']=='ready':
+        if (job/'prompt.txt').is_symlink() or not (job/'prompt.txt').is_file(): raise ValueError('prompt must be a regular file')
         prompt=(job/'prompt.txt').read_text();run_turn(state,path,prompt,True)
     if state['phase'] in ('starting','dispatching','new'):
         state.update(phase='manual',reason='uncertain process or delivery after interruption');save(path,state);return 1
@@ -202,10 +216,12 @@ def main():
             state.update(phase='manual',reason='resume limit reached');save(path,state);return 1
         delay = max(0,state['reset_at']-int(time.time())+30)
         if delay: time.sleep(delay)
-        turn, terminal, _, _ = latest_result(state['thread'])
+        turn, terminal, _, user_texts = latest_result(state['thread'])
+        if sum(state['current_marker'] in text for text in user_texts) != 1:
+            raise ValueError('attempt marker no longer matches')
         if turn != state['last_turn'] or (terminal.get('error') or {}).get('codex_error_info') != 'usage_limit_exceeded':
             raise ValueError('session changed after quota failure; refusing continuation')
-        try: allowed=quota_ready(rate_snapshot(),int(time.time()),state['reset_at'])
+        try: allowed=quota_ready(rate_snapshot(state['codex_binary']),int(time.time()),state['reset_at'])
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             allowed=False;state['last_quota_error']=str(exc)
         if not allowed:
