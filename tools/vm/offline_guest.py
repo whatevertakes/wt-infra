@@ -63,7 +63,7 @@ run() {
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
  case "$label" in
-  verify|storage_repeat|baseline_repeat|headless_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
+  verify|storage_repeat|baseline_repeat|headless_repeat|monitoring_check|monitoring_apply|monitoring_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
    echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
@@ -93,6 +93,11 @@ if [ "${1:-full}" = packages-install ] || [ "${1:-full}" = full-offline ]; then
  run research_check playbooks/research-packages.yml --check --diff -e wt_apply_research_packages=true || exit 1
  run research_apply playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
  run research_repeat playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
+ if [ -f /mnt/wtseed/test-monitoring ]; then
+  run monitoring_check playbooks/monitoring.yml --check --diff -e wt_apply_monitoring=true || exit 1
+  run monitoring_apply playbooks/monitoring.yml -e wt_apply_monitoring=true || exit 1
+  run monitoring_repeat playbooks/monitoring.yml -e wt_apply_monitoring=true || exit 1
+ fi
 fi
 # Package names and dependencies, not credentials; serial evidence must remain private.
 # Capture the complete installed package set so an offline dependency resolver can
@@ -190,12 +195,13 @@ def main():
     modes.add_argument('--offline-repo', type=Path, help='verified signed Ubuntu file repository to install packages in the disposable guest')
     p.add_argument('--full-offline', action='store_true', help='with --offline-repo also run storage, baseline and post-check in the same disposable guest')
     p.add_argument('--headless', action='store_true', help='also test opt-in headless target in this guest, no reboot')
+    p.add_argument('--monitoring', action='store_true', help='also test monitoring inside the disposable guest')
     p.add_argument('--herdr-offline', type=Path, help='also test non-root Herdr install from pinned local artifact')
     p.add_argument('--repo-reviewed', action='store_true', help='confirm repository indexes and complete deb bundle were verified before the VM test')
     p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
     a = p.parse_args()
-    if (a.headless or a.herdr_offline) and not a.full_offline:
-        raise ValueError('--headless and --herdr-offline require --full-offline')
+    if (a.headless or a.herdr_offline or a.monitoring) and not a.full_offline:
+        raise ValueError('--headless, --monitoring and --herdr-offline require --full-offline')
     if a.full_offline and not a.offline_repo:
         raise ValueError('--full-offline requires --offline-repo')
     require_completed_observation(a.observation, a.observation_reviewed)
@@ -282,6 +288,8 @@ def main():
     (seed / 'guest-test.sh').write_text(GUEST)
     if a.headless:
         (seed / 'test-headless').write_text('explicit test\n')
+    if a.monitoring:
+        (seed / 'test-monitoring').write_text('explicit test\n')
     if a.herdr_offline:
         artifact = a.herdr_offline.resolve(strict=True)
         if a.herdr_offline.is_symlink() or not artifact.is_file():
@@ -352,6 +360,8 @@ def main():
         labels += ['headless_check', 'headless_apply', 'headless_repeat']
     if a.herdr_offline:
         labels += ['herdr_check', 'herdr_apply', 'herdr_repeat']
+    if a.monitoring:
+        labels += ['monitoring_check', 'monitoring_apply', 'monitoring_repeat']
     evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
                 'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
                 'WT_APT_SIMULATE_BEGIN', 'WT_APT_SIMULATE_EXIT=', 'WT_APT_SIMULATE_END']
@@ -373,6 +383,8 @@ def main():
             repeats += ['headless_repeat']
         if a.herdr_offline:
             repeats += ['herdr_repeat']
+        if a.monitoring:
+            repeats += ['monitoring_repeat']
         for repeat in repeats:
             match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
             if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
