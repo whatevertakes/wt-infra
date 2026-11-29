@@ -63,7 +63,7 @@ run() {
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
  case "$label" in
-  verify|storage_repeat|baseline_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
+  verify|storage_repeat|baseline_repeat|headless_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
    echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
@@ -77,6 +77,11 @@ run storage_repeat playbooks/node-storage.yml -e wt_apply_storage=true || exit 1
 run baseline_check playbooks/configure.yml --check --diff -e wt_apply_base=true || exit 1
 run baseline_apply playbooks/configure.yml -e wt_apply_base=true || exit 1
 run baseline_repeat playbooks/configure.yml -e wt_apply_base=true || exit 1
+if [ -f /mnt/wtseed/test-headless ]; then
+ run headless_check playbooks/headless.yml --check --diff -e wt_apply_headless=true || exit 1
+ run headless_apply playbooks/headless.yml -e wt_apply_headless=true || exit 1
+ run headless_repeat playbooks/headless.yml -e wt_apply_headless=true || exit 1
+fi
 fi
 run packages_audit playbooks/node-packages.yml -e wt_apply_packages=true --skip-tags wt_packages_install || exit 1
 run research_audit playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install || exit 1
@@ -131,6 +136,20 @@ echo 'WT_APT_SIMULATE_BEGIN'
 LC_ALL=C timeout 60s apt-get --simulate --no-download --no-install-recommends install "${packages[@]}"
 echo "WT_APT_SIMULATE_EXIT=$?"
 echo 'WT_APT_SIMULATE_END'
+if [ -f /mnt/wtseed/herdr-release ]; then
+ getent passwd ubuntu >/dev/null || exit 1
+ for phase in check apply repeat; do
+  args=()
+  if [ "$phase" = check ]; then args=(--check --diff); fi
+  runuser -u ubuntu -- env HOME=/home/ubuntu ANSIBLE_CONFIG=/opt/wt-offline/ansible.cfg \
+   /opt/wt-ansible/bin/python /opt/wt-ansible/bin/ansible-playbook playbooks/herdr-user.yml \
+   "${args[@]}" -e wt_apply_herdr=true -e wt_herdr_offline_artifact=/mnt/wtseed/herdr-release > "/tmp/herdr_${phase}.log" 2>&1
+  rc=$?
+  echo "WT_herdr_${phase}_EXIT=$rc"
+  echo "WT_herdr_${phase}_LOG_BEGIN"; cat "/tmp/herdr_${phase}.log"; echo "WT_herdr_${phase}_LOG_END"
+  [ "$rc" -eq 0 ] || exit 1
+ done
+fi
 if [ "${1:-full}" = full ] || [ "${1:-full}" = full-offline ]; then run verify playbooks/node-verify.yml || exit 1; fi
 printf 'WT_VM_TEST_END\n'
 '''
@@ -170,9 +189,13 @@ def main():
     modes.add_argument('--packages-only', action='store_true', help='audit offline package inventory only; do not install packages or apply node roles')
     modes.add_argument('--offline-repo', type=Path, help='verified signed Ubuntu file repository to install packages in the disposable guest')
     p.add_argument('--full-offline', action='store_true', help='with --offline-repo also run storage, baseline and post-check in the same disposable guest')
+    p.add_argument('--headless', action='store_true', help='also test opt-in headless target in this guest, no reboot')
+    p.add_argument('--herdr-offline', type=Path, help='also test non-root Herdr install from pinned local artifact')
     p.add_argument('--repo-reviewed', action='store_true', help='confirm repository indexes and complete deb bundle were verified before the VM test')
     p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
     a = p.parse_args()
+    if (a.headless or a.herdr_offline) and not a.full_offline:
+        raise ValueError('--headless and --herdr-offline require --full-offline')
     if a.full_offline and not a.offline_repo:
         raise ValueError('--full-offline requires --offline-repo')
     require_completed_observation(a.observation, a.observation_reviewed)
@@ -257,6 +280,24 @@ def main():
         run(['git', '-C', str(REPO), 'archive', commit], stdout=f)
     shutil.copyfile(ASSETS / 'seed-enhanced/ansible.tar', seed / 'ansible.tar')
     (seed / 'guest-test.sh').write_text(GUEST)
+    if a.headless:
+        (seed / 'test-headless').write_text('explicit test\n')
+    if a.herdr_offline:
+        artifact = a.herdr_offline.resolve(strict=True)
+        if a.herdr_offline.is_symlink() or not artifact.is_file():
+            raise ValueError('Herdr artifact must be a regular file and not a symlink')
+        release = subprocess.check_output(['git', '-C', str(REPO), 'show', commit + ':vars/herdr-release.yml'], text=True)
+        asset = re.search(r'(?ms)^  x86_64:\s*\n    suffix:.*?\n    sha256: ([a-f0-9]{64})\s*$', release)
+        if not asset:
+            raise ValueError('pinned x86-64 Herdr checksum not found in committed release vars')
+        sha = hashlib.sha256()
+        with artifact.open('rb') as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b''):
+                sha.update(chunk)
+        if sha.hexdigest() != asset.group(1):
+            raise ValueError('Herdr artifact does not match committed pinned checksum')
+        shutil.copyfile(artifact, seed / 'herdr-release')
+        os.chmod(seed / 'herdr-release', 0o644)
     (seed / 'meta-data').write_text('instance-id: wt-' + output.name + '\nlocal-hostname: wt-vm-test\n')
     if sources:
         (seed / 'wt-offline.list').write_text('\n'.join(sources) + '\n')
@@ -307,6 +348,10 @@ def main():
     labels = ['packages_audit', 'research_audit']
     if guest_mode in ('full', 'full-offline'):
         labels += ['audit','storage_check','storage_apply','storage_repeat','baseline_check','baseline_apply','baseline_repeat','verify']
+    if a.headless:
+        labels += ['headless_check', 'headless_apply', 'headless_repeat']
+    if a.herdr_offline:
+        labels += ['herdr_check', 'herdr_apply', 'herdr_repeat']
     evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
                 'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
                 'WT_APT_SIMULATE_BEGIN', 'WT_APT_SIMULATE_EXIT=', 'WT_APT_SIMULATE_END']
@@ -324,6 +369,10 @@ def main():
         repeats = ['packages_repeat', 'research_repeat']
         if a.full_offline:
             repeats += ['storage_repeat', 'baseline_repeat']
+        if a.headless:
+            repeats += ['headless_repeat']
+        if a.herdr_offline:
+            repeats += ['herdr_repeat']
         for repeat in repeats:
             match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
             if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):
