@@ -82,3 +82,44 @@ A second restricted-network TCG overlay tested a separate `wt-service` account w
 The first system-account overlay reboot (`wt-system-reboot-u4m7ubf9`) retained subordinate IDs and `Linger=yes`; its user Docker service was enabled but still `activating` when the test immediately required `active`. The test terminated early and therefore did not establish a persistent service failure or successful reboot recovery. A retry must allow bounded time for the user service to finish starting and verify its actual rootless socket.
 
 A fresh overlay of the same installed system-account guest repeated the reboot check with bounded readiness polling. The `wt-service` subordinate-ID mappings and linger persisted; its user Docker service became enabled and active, reported rootless mode, and ran the previously cached `hello-world` image with network disabled. QEMU exited 0 without a watchdog stop. Evidence: `~/wt-validation/vm/ubuntu24/wt-system-reboot-yq89x4dm/`. This validates that one disposable guest's reboot, not a production deployment, full installation repeat, or preservation of arbitrary existing configurations. Its rootful Docker service was also active, as noted above.
+
+## Manual rootless Docker setup for a dedicated service account
+
+This procedure assumes an Ubuntu 24.04 node where the owner has already created the standard `wt-agent` account and reviewed its home and existing Docker configuration. The operator needs administrator authentication for the two `sudo` actions. It uses the [Docker rootless setup tool](https://docs.docker.com/engine/security/rootless/) and retains any existing system Docker daemon and socket. The tool changes **only the selected user's** Docker configuration and default Docker CLI context; do not run it for an account with Docker configuration or a user service that must be preserved. It does not authenticate any personal account.
+
+First inspect prerequisites as the node administrator. Do not proceed if either subordinate-ID file contains no `wt-agent` range of at least 65,536 IDs, if a range overlaps any other allocation, or if the shown home is not the dedicated trusted home. If another identity provider manages subordinate IDs, have its administrator verify them too. Do not blindly copy ranges from another machine. Provision missing non-overlapping ranges through the system's normal account administration before continuing. `uidmap`, `slirp4netns`, the Docker client, daemon and rootless setup tool must already be installed from trusted sources. Installing or upgrading Docker CE packages can enable a system daemon, so review the APT plan and existing units separately; the guest test above demonstrated that `policy-rc.d` alone does not prevent this.
+
+```sh
+getent passwd wt-agent
+id wt-agent
+awk -F: '$1 == "wt-agent" {print FILENAME ":" $0}' /etc/subuid /etc/subgid
+command -v newuidmap newgidmap slirp4netns docker dockerd dockerd-rootless-setuptool.sh
+systemctl is-enabled docker.service docker.socket || true
+systemctl is-active docker.service docker.socket || true
+sudo -u wt-agent test ! -e /var/lib/wt-agent/.docker && echo 'No existing Docker CLI configuration'
+sudo -u wt-agent test ! -e /var/lib/wt-agent/.config/systemd/user/docker.service && echo 'No existing user Docker unit'
+```
+
+If the home differs, either use its verified path in **every** command below or stop. If either of the final checks does not print its message, stop and inspect the existing user configuration; this procedure is for a new rootless user installation and must not replace it. Check all local `/etc/subuid` and `/etc/subgid` allocations, including numeric-owner entries, before assigning a range. Service-account access to its Docker socket conveys authority over its rootless daemon and its resources; do not share it with untrusted jobs.
+
+After those checks, the following commands enable the service account's user manager at boot and install the official rootless user service. They require `wt-agent`'s trusted home to be `/var/lib/wt-agent`; they do not disable, restart or modify the system Docker daemon or socket. `--force` is required when a system daemon is already running. The Docker tool writes a user unit and CLI context, starts the daemon, and can fail without rolling back its changes. On failure inspect the user journal and created files before any retry. Do not use this to replace an existing rootless service.
+
+```sh
+sudo loginctl enable-linger wt-agent
+wt_uid=$(id -u wt-agent)
+sudo -u wt-agent env HOME=/var/lib/wt-agent XDG_RUNTIME_DIR="/run/user/$wt_uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$wt_uid/bus" \
+  dockerd-rootless-setuptool.sh install --force
+```
+
+Allow the user manager and service time to start; if the bus is not available yet, inspect `loginctl show-user wt-agent` and `systemctl status user@${wt_uid}.service` and stop on failure. Verify the **explicit user socket** and look for `name=rootless` in the security options. This checks daemon operation, not the container isolation boundary.
+
+```sh
+sudo -u wt-agent env HOME=/var/lib/wt-agent XDG_RUNTIME_DIR="/run/user/$wt_uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$wt_uid/bus" \
+  systemctl --user status docker.service --no-pager
+sudo -u wt-agent env HOME=/var/lib/wt-agent XDG_RUNTIME_DIR="/run/user/$wt_uid" \
+  docker --host "unix:///run/user/$wt_uid/docker.sock" info --format '{{json .SecurityOptions}}'
+```
+
+Run a previously reviewed, locally available test image with `--pull=never --network none` and bounded memory and PIDs, then verify those limits independently. At a separately agreed maintenance window, reboot and repeat the checks, including the original system Docker state; an enabled user service and linger alone do not prove recovery. The above account setup and one reboot were exercised in a disposable TCG guest using a differently named system account and an explicit, manually checked ID range; these exact copy/paste commands, existing-node preservation, range provisioning on heterogeneous hosts, container isolation and failure recovery were not verified end to end.
