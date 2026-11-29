@@ -4,9 +4,10 @@ This is a staged operator runbook, not a one-command production release. The ope
 
 ## Prepare each machine
 
-1. Obtain the reviewed repository through the team's authorized access channel and check out the exact commit agreed with the operator. Install Ansible Core 2.21 in the operator's user environment as described in `team-node.md`. The owner retains their existing account, credentials and data.
-2. From the repository, run `./bootstrap.sh audit` and `./bootstrap.sh verify`. Save their output in a private local location after checking it for sensitive details. A PARTIAL result is not a pass. Confirm available disk space, backup and console access; inspect existing Tailscale, Docker and monitoring services and package sources before changing them.
-3. Preview and review each applicable step, then apply it. The commands require interactive become authentication. Check mode on a new node cannot fully predict effects of an account that does not yet exist. Stop on any error and retain output; do not continue blindly.
+1. Follow [the AI-first README](../README.md#install-on-your-machine-ai-first): sign in to Google, ChatGPT and GitHub in Firefox; authenticate GitHub CLI and Codex as the personal Ubuntu user; clone the approved repository and install Ansible. Confirm the exact checkout with the team. Never copy credentials to the research account.
+2. From the repository, run `./bootstrap.sh audit` and `./bootstrap.sh verify`. Save their output privately after checking it for sensitive details. A PARTIAL result is not a pass. Confirm disk space, backup and console access; inspect existing Tailscale, Docker and monitoring services and package sources.
+3. Follow the README to install the pinned Herdr with `herdr-check` / `herdr-apply`, then install Tailscale using its trusted APT source and `tailscale-check` / `tailscale-apply`. Complete your approved Tailnet enrollment and enable Tailscale SSH from the local console. Confirm access from your laptop before starting Herdr and Codex there. No separate OpenSSH server is needed.
+4. With Codex assisting, preview and review each remaining applicable step, then apply it. Enter sudo passwords yourself in a normal terminal, never in an AI prompt. Check mode on a new node cannot fully predict ownership effects of an account that does not yet exist. Stop on any error and retain output; do not continue blindly.
 
 ```sh
 ./bootstrap.sh check
@@ -15,19 +16,19 @@ This is a staged operator runbook, not a one-command production release. The ope
 ./bootstrap.sh packages-apply
 ./bootstrap.sh baseline-check
 ./bootstrap.sh baseline-apply
+./bootstrap.sh research-check
+./bootstrap.sh research-apply
 ./bootstrap.sh monitoring-check
 ./bootstrap.sh monitoring-apply
-./bootstrap.sh herdr-check
-./bootstrap.sh herdr-apply
 ./bootstrap.sh verify
 ```
 
-The baseline masks sleep targets and disables unattended automatic reboot; monitoring changes the node exporter configuration and can restart that service. These actions require the owner's review. The optional research packages use `research-check` and `research-apply`. After the operator and service accounts and the KVM group exist, preview and apply `./bootstrap.sh kvm-check -e wt_kvm_admin_user=LOCAL_USER` and `./bootstrap.sh kvm-apply -e wt_kvm_admin_user=LOCAL_USER`, substituting the existing local administrator name; refresh both user sessions and test access. Headless mode is a separate opt-in: verify recovery console and remote connectivity first, then use `headless-check` and `headless-apply`; do not reboot an active research node. See `headless.md` for rollback.
+Herdr and Tailscale were prepared before these steps; do not reinstall or re-enroll a working setup. The baseline masks sleep targets and disables unattended automatic reboot; monitoring changes the node exporter configuration and can restart that service. These actions require the owner's review. After the operator and service accounts and the KVM group exist, preview and apply `./bootstrap.sh kvm-check -e wt_kvm_admin_user=LOCAL_USER` and `./bootstrap.sh kvm-apply -e wt_kvm_admin_user=LOCAL_USER`, substituting the existing local administrator name; refresh both user sessions and test access. Headless mode is a separate opt-in: verify recovery console and remote connectivity first, then use `headless-check` and `headless-apply`; do not reboot an active research node. See `headless.md` for rollback.
 
 ## Accounts, connectivity and runtime
 
 - Each person installs and signs into Codex under their own account using the supported installation instructions, then runs `codex login` and `codex login status`. Do not share authentication files or tokens. Run `~/.local/bin/herdr` as that user and follow its onboarding; installation alone does not authenticate Codex or create a persistent remote service.
-- The Tailscale package step uses an already configured, trusted APT source: `./bootstrap.sh tailscale-check` then `./bootstrap.sh tailscale-apply`. The owner must separately start/enable the daemon if appropriate for that machine and enroll it in the team's approved Tailnet using their own account and the organization's policies. Confirm the resulting identity with the Tailnet administrator before any peer connection. Package installation is not enrollment or node registration. [Tailscale documentation](https://tailscale.com/docs/how-to/quickstart).
+- The Tailscale package step uses an already configured, trusted APT source. The owner enrolls the node and enables Tailscale SSH as shown in the README: `sudo systemctl enable --now tailscaled`, `sudo tailscale up`, then `sudo tailscale set --ssh` from the local console. Confirm the approved Tailnet identity, TCP 22 access and Tailscale SSH policy for the intended non-root user with the administrator; never broaden access merely to make a test pass. Verify an actual laptop SSH connection. Do not change an existing enrollment or enable SSH again from a working remote session. [Tailscale SSH documentation](https://tailscale.com/docs/features/tailscale-ssh).
 - Rootless Docker is not installed by this repository. A clean guest test found that Docker CE packages can enable rootful Docker service and socket even when package hooks do not start them; inspect the existing setup and the boot-time effect before installation. Do not assume suppression of package starts also disables boot activation. Follow the verified [manual rootless Docker setup for `wt-agent`](team-node.md#manual-rootless-docker-setup-for-a-dedicated-service-account), which wraps [Docker's rootless setup](https://docs.docker.com/engine/security/rootless/) for the dedicated research user, reviewing existing Docker configuration and subordinate UID/GID allocations first. Do not disable or replace an existing daemon merely to make this test pass. As that user, check `docker context ls`, `docker info`, and `systemctl --user status docker`; ensure the client actually uses the intended rootless socket and server reports rootless mode. Configure user-service persistence only with the owner's approval, and verify it after a real reboot. A running daemon alone does not prove isolation.
 - Check `ls -l /dev/kvm`, `id -nG`, and `test -r /dev/kvm && test -w /dev/kvm` as the research user. If access is missing, the administrator must explicitly decide whether to grant the device's group; membership provides access to KVM. Start a fresh login after any group change. Do not infer KVM isolation from a TCG guest.
 
