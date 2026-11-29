@@ -89,3 +89,7 @@ After two failed attempts caused by absent optional APT command-not-found and tr
 ## 2026-11-29 combined guest run
 
 A new no-network, signed-offline-repository TCG guest is running at `~/wt-validation/vm/ubuntu24/wt-clean-guest-89ysh1mx`, using `--full-offline` to apply storage, baseline and both package steps in the same clean guest. Its independent 30-minute watchdog monitors host resources. Inspect process and evidence before starting another VM. Personal logins, Tailscale enrollment, rootless Docker, KVM and full team-node setup are not included.
+
+## 2026-11-29 combined guest result
+
+`~/wt-validation/vm/ubuntu24/wt-clean-guest-89ysh1mx` finished exit 0 without watchdog stop. Storage, baseline, base packages and research packages all ran in the same clean network-disabled TCG guest; each repeated apply reported changed=0 and failed=0. Post-check was PARTIAL for Herdr, headless target, Tailscale, Docker and node exporter; OS, storage and service identity passed. Host sampled max 69.25 C and swap 0. This is not a full team-node or KVM pass.
