@@ -101,3 +101,7 @@ A new no-network, signed-offline-repository TCG guest is running at `~/wt-valida
 `integrations/codex-resume/` contains an opt-in worker for new dedicated CLI jobs, not the current interactive conversation. Real no-tools tests confirmed one completed job is not rerun, same-session follow-up and a transient systemd job; quota gating and interrupted-dispatch tests used synthetic fixtures. Independent review identified remaining session ownership and check-to-send races. Actual limit exhaustion/reset, reboot and Herdr mapping remain unverified; no production auto-resume or persistent service has been enabled.
 
 A separate unique TCG guest `wt-clean-guest-i_w81kgz` is currently testing the offline Herdr release and headless target after storage, baseline and package steps. Inspect process and private evidence before starting another VM.
+
+## 2026-11-29 offline Herdr, headless and fuzzer follow-up
+
+`~/wt-validation/vm/ubuntu24/wt-clean-guest-i_w81kgz` completed exit 0. Storage, baseline, headless, base/research package, and non-root offline Herdr 0.9.5 checks/applies/repeats completed; all six repeats reported changed=0. Headless target was set but not reboot-tested. The root-run general verify's user-Herdr field was PARTIAL despite successful dedicated unprivileged role; Tailscale, Docker and monitoring remained PARTIAL. A new unique `wt-clean-guest-ckd29kz4` guest is currently testing those scoped steps plus monitoring using a signed Ubuntu offline repository; inspect process/evidence before another VM.

@@ -43,3 +43,7 @@ For a manually selected, quiescent project directory, `tools/local-copy.sh backu
 ## Combined offline guest validation
 
 On 2026-11-29, one fresh, network-disabled Ubuntu 24.04 TCG guest used the verified signed offline Ubuntu repository to run storage, baseline, base packages and research packages in sequence. All four check/apply/repeat steps exited 0; each repeated apply reported `changed=0` and `failed=0`. Post-check execution exited 0 but reported user Herdr, headless target, Tailscale, Docker and node exporter as PARTIAL. OS, storage and service identity were PASS. The host watchdog reported exit 0, max sampled 69.25 C and no swap use. This is a scoped software-emulated guest result, not a complete team node, KVM test or real connectivity validation.
+
+## Offline Herdr and headless guest validation
+
+On 2026-11-29 a separate Ubuntu TCG guest ran storage, baseline, headless, base/research package and user-level Herdr check/apply/repeat. The headless target was set to `multi-user.target` without reboot; repeat reported changed=0. A checksum-pinned local Herdr 0.9.5 artifact was installed as the guest's unprivileged user, its checksum rechecked before execution, and repeat reported changed=0. The general post-check ran as root and therefore its user-level Herdr field remained PARTIAL; the dedicated unprivileged role logged the version. This does not validate a reboot, Tailscale, Docker, monitoring or a complete team node.
