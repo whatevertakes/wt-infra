@@ -3,6 +3,10 @@
   hosts: all
   gather_facts: true
   become: true
+  vars:
+    wt_agent_user: wt-agent
+    wt_agent_group: wt-agent
+    wt_storage_root: /srv/wt
   tasks:
     - name: Require explicit approval and supported OS
       ansible.builtin.assert:
@@ -10,18 +14,22 @@
           - wt_apply_base | default(false) | bool
           - ansible_facts['distribution'] == 'Ubuntu'
           - ansible_facts['distribution_version'] == '24.04'
+          - wt_agent_user is match('^[a-z_][a-z0-9_-]*$')
+          - wt_agent_group is match('^[a-z_][a-z0-9_-]*$')
+          - wt_storage_root is match('^/srv/[A-Za-z0-9_.-]+$')
+          - wt_storage_root not in ['/srv/.', '/srv/..']
         fail_msg: Review the README and use -e wt_apply_base=true on Ubuntu 24.04.
 
     - name: Read existing agent identity
       ansible.builtin.command:
-        argv: [id, wt-agent]
+        argv: [id, "{{ wt_agent_user }}"]
       register: wt_agent_id
       changed_when: false
       check_mode: false
 
     - name: Inspect parent directory before any changes
       ansible.builtin.stat:
-        path: /srv/wt
+        path: "{{ wt_storage_root }}"
         follow: false
       register: wt_root
 
@@ -35,7 +43,7 @@
 
     - name: Inspect managed directories without following symlinks
       ansible.builtin.stat:
-        path: "/srv/wt/{{ item }}"
+        path: "{{ wt_storage_root }}/{{ item }}"
         follow: false
       loop:
         - infra
@@ -65,26 +73,26 @@
 
     - name: Set parent directory metadata
       ansible.builtin.file:
-        path: /srv/wt
+        path: "{{ wt_storage_root }}"
         state: directory
         owner: root
-        group: wt-agent
+        group: "{{ wt_agent_group }}"
         mode: '0750'
         follow: false
 
     - name: Set administrator-managed directories
       ansible.builtin.file:
-        path: "/srv/wt/{{ item }}"
+        path: "{{ wt_storage_root }}/{{ item }}"
         state: directory
         owner: root
-        group: wt-agent
+        group: "{{ wt_agent_group }}"
         mode: '0750'
         follow: false
       loop: [infra, harnesses, tools, images]
 
     - name: Protect backup directory
       ansible.builtin.file:
-        path: /srv/wt/backups
+        path: "{{ wt_storage_root }}/backups"
         state: directory
         owner: root
         group: root
@@ -93,10 +101,10 @@
 
     - name: Set agent-managed directory metadata (not recursive)
       ansible.builtin.file:
-        path: "/srv/wt/{{ item }}"
+        path: "{{ wt_storage_root }}/{{ item }}"
         state: directory
-        owner: wt-agent
-        group: wt-agent
+        owner: "{{ wt_agent_user }}"
+        group: "{{ wt_agent_group }}"
         mode: '0750'
         follow: false
       loop: [projects, workspace, datasets, artifacts, checkpoints, state, logs, tmp]

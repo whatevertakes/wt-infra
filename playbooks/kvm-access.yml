@@ -1,0 +1,47 @@
+---
+- name: Grant explicit research and operator accounts KVM device access
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    wt_agent_user: wt-agent
+  tasks:
+    - name: Require explicit opt-in and explicit operator account
+      ansible.builtin.assert:
+        that:
+          - wt_apply_kvm_access | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+          - wt_kvm_admin_user is defined
+          - wt_kvm_admin_user | default('') is match('^[a-z_][a-z0-9_-]*$')
+          - wt_agent_user is match('^[a-z_][a-z0-9_-]*$')
+          - wt_kvm_admin_user != wt_agent_user
+        fail_msg: Supply a distinct existing operator account via wt_kvm_admin_user and explicitly opt in.
+    - name: Check the existing KVM group
+      ansible.builtin.getent:
+        database: group
+        key: kvm
+        fail_key: false
+    - name: Refuse to invent a device group
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_group['kvm'] is not none
+        fail_msg: The kvm group is absent; install and inspect the system KVM prerequisites first.
+    - name: Check both existing accounts
+      ansible.builtin.getent:
+        database: passwd
+    - name: Refuse missing accounts
+      ansible.builtin.assert:
+        that:
+          - item in ansible_facts.getent_passwd and ansible_facts.getent_passwd[item] is not none
+        fail_msg: Both accounts must exist before group changes; apply storage provisioning first.
+      loop: "{{ [wt_kvm_admin_user, wt_agent_user] }}"
+    - name: Append KVM group without replacing other groups
+      ansible.builtin.user:
+        name: "{{ item }}"
+        groups: kvm
+        append: true
+      loop: "{{ [wt_kvm_admin_user, wt_agent_user] }}"
+    - name: Explain session refresh and scope
+      ansible.builtin.debug:
+        msg: New processes must receive refreshed supplementary groups. Membership permits KVM device access but is not administrator or sudo access. Verify the actual device and group after reboot.

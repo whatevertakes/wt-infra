@@ -1,0 +1,54 @@
+---
+- name: Prepare the optional research toolchain on Ubuntu
+  hosts: all
+  gather_facts: true
+  become: false
+  vars:
+    # Ubuntu's own packages; use inside a disposable guest or otherwise scoped host.
+    wt_research_packages:
+      - build-essential
+      - cmake
+      - clang
+      - libclang-rt-dev
+      - gdb
+  tasks:
+    - name: Require a supported distribution and explicit selection
+      ansible.builtin.assert:
+        that:
+          - wt_apply_research_packages | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: Research packages require explicit selection on Ubuntu 24.04.
+    - name: Inspect installed package facts
+      ansible.builtin.package_facts:
+        manager: apt
+    - name: Report selected and missing research packages
+      ansible.builtin.debug:
+        msg:
+          selected: "{{ wt_research_packages }}"
+          missing: "{{ wt_research_packages | difference(ansible_facts.packages.keys() | list) | sort }}"
+          note: 'Installing tools does not configure isolation, set resource limits, or verify their runtime. Versions follow the configured APT repositories.'
+    - name: Inspect APT lists directory before the install step
+      tags: [wt_research_install]
+      ansible.builtin.stat:
+        path: /var/lib/apt/lists
+        follow: false
+      register: wt_apt_lists
+    - name: Require existing APT lists directory
+      tags: [wt_research_install]
+      ansible.builtin.assert:
+        that:
+          - wt_apt_lists.stat.isdir | default(false)
+          - not (wt_apt_lists.stat.islnk | default(false))
+        fail_msg: APT lists directory is missing or unsafe; prepare it separately before applying.
+    - name: Install optional toolchain without starting package services
+      tags: [wt_research_install]
+      become: true
+      ansible.builtin.apt:
+        name: "{{ wt_research_packages }}"
+        state: present
+        update_cache: false
+        auto_install_module_deps: false
+        install_recommends: false
+        fail_on_autoremove: true
+        policy_rc_d: 101

@@ -1,0 +1,11 @@
+---
+- name: Prepare the optional WT service identity and storage layout
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    wt_agent_user: wt-agent
+    wt_agent_group: wt-agent
+    wt_storage_root: /srv/wt
+  roles:
+    - node_storage

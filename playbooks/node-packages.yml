@@ -1,0 +1,56 @@
+---
+- name: Install minimal team-node command-line prerequisites (explicit opt-in)
+  hosts: all
+  gather_facts: true
+  become: false
+  vars:
+    wt_base_packages:
+      - ca-certificates
+      - curl
+      - git
+      - jq
+      - python3-venv
+  tasks:
+    - name: Require supported OS and explicit opt-in
+      ansible.builtin.assert:
+        that:
+          - wt_apply_packages | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: Package installation requires explicit opt-in on Ubuntu 24.04.
+
+    - name: Inspect installed packages
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Report selected and missing prerequisites
+      ansible.builtin.debug:
+        msg:
+          selected: "{{ wt_base_packages }}"
+          missing: "{{ wt_base_packages | difference(ansible_facts.packages.keys() | list) | sort }}"
+          note: Apt repositories and package versions are host-controlled; this is not a pinned or complete research toolchain.
+
+    - name: Inspect APT lists directory before the install step
+      tags: [wt_packages_install]
+      ansible.builtin.stat:
+        path: /var/lib/apt/lists
+        follow: false
+      register: wt_apt_lists
+    - name: Require existing APT lists directory
+      tags: [wt_packages_install]
+      ansible.builtin.assert:
+        that:
+          - wt_apt_lists.stat.isdir | default(false)
+          - not (wt_apt_lists.stat.islnk | default(false))
+        fail_msg: APT lists directory is missing or unsafe; prepare it separately before applying.
+    - name: Install prerequisite packages without enabling package service starts
+      tags: [wt_packages_install]
+      become: true
+      ansible.builtin.apt:
+        name: "{{ wt_base_packages }}"
+        state: present
+        update_cache: false
+        auto_install_module_deps: false
+        install_recommends: false
+        fail_on_autoremove: true
+        policy_rc_d: 101

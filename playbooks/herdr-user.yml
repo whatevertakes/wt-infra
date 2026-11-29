@@ -1,0 +1,131 @@
+---
+- name: Install pinned Herdr release for the invoking user
+  hosts: all
+  gather_facts: true
+  become: false
+  vars_files:
+    - ../vars/herdr-release.yml
+  vars:
+    wt_herdr_bin_dir: "{{ ansible_facts['user_dir'] }}/.local/bin"
+    wt_herdr_binary: "{{ wt_herdr_bin_dir }}/herdr"
+    wt_herdr_offline_artifact: ""
+  tasks:
+    - name: Require explicit opt-in and supported host
+      ansible.builtin.assert:
+        that:
+          - wt_apply_herdr | default(false) | bool
+          - ansible_facts['system'] == 'Linux'
+          - ansible_facts['architecture'] in wt_herdr_assets
+          - ansible_facts['user_id'] != 'root'
+          - ansible_facts['user_dir'] is match('^/')
+        fail_msg: Herdr installation requires a non-root Linux user, supported architecture and explicit opt-in.
+    - name: Inspect binary directory and its immediate parent without following links
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop:
+        - "{{ wt_herdr_bin_dir | dirname }}"
+        - "{{ wt_herdr_bin_dir }}"
+      register: wt_herdr_dirs
+    - name: Refuse links and non-directories in the installation path
+      ansible.builtin.assert:
+        that:
+          - not (item.stat.islnk | default(false))
+          - not item.stat.exists or (item.stat.isdir | default(false))
+        fail_msg: Herdr install directory or parent is a link or non-directory; review manually.
+        quiet: true
+      loop: "{{ wt_herdr_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Inspect existing executable without following symlinks
+      ansible.builtin.stat:
+        path: "{{ wt_herdr_binary }}"
+        follow: false
+        checksum_algorithm: sha256
+      register: wt_herdr_existing
+    - name: Preserve an existing installation if it differs
+      ansible.builtin.assert:
+        that:
+          - not (wt_herdr_existing.stat.islnk | default(false))
+          - not wt_herdr_existing.stat.exists or (wt_herdr_existing.stat.isreg | default(false) and wt_herdr_existing.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256'])
+        fail_msg: Existing Herdr differs from the pinned release or is not a regular file; review it manually before changing it.
+    - name: Create user binary directory if missing
+      ansible.builtin.file:
+        path: "{{ wt_herdr_bin_dir }}"
+        state: directory
+    - name: Inspect optional offline release on the Ansible controller
+      ansible.builtin.stat:
+        path: "{{ wt_herdr_offline_artifact }}"
+        follow: false
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      register: wt_herdr_offline
+      when: wt_herdr_offline_artifact | length > 0
+    - name: Require the offline release to match the pinned release checksum
+      ansible.builtin.assert:
+        that:
+          - wt_herdr_offline_artifact is match('^/')
+          - wt_herdr_offline.stat.isreg | default(false)
+          - not (wt_herdr_offline.stat.islnk | default(false))
+          - wt_herdr_offline.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256']
+        fail_msg: Offline Herdr source must be an absolute regular file matching the pinned checksum.
+      when: wt_herdr_offline_artifact | length > 0
+    - name: Copy the verified optional offline release
+      ansible.builtin.copy:
+        src: "{{ wt_herdr_offline_artifact }}"
+        dest: "{{ wt_herdr_binary }}"
+        mode: '0755'
+        follow: false
+        force: false
+      when:
+        - wt_herdr_offline_artifact | length > 0
+        - not wt_herdr_existing.stat.exists
+    - name: Download and verify pinned official release
+      ansible.builtin.get_url:
+        url: "https://github.com/herdrdev/herdr/releases/download/v{{ wt_herdr_version }}/herdr-{{ wt_herdr_assets[ansible_facts['architecture']]['suffix'] }}"
+        dest: "{{ wt_herdr_binary }}"
+        checksum: "sha256:{{ wt_herdr_assets[ansible_facts['architecture']]['sha256'] }}"
+        mode: '0755'
+      when: not ansible_check_mode and not wt_herdr_existing.stat.exists and wt_herdr_offline_artifact | length == 0
+    - name: Ensure the verified existing executable has its intended mode
+      ansible.builtin.file:
+        path: "{{ wt_herdr_binary }}"
+        state: file
+        mode: '0755'
+        follow: false
+      when: wt_herdr_existing.stat.exists
+    - name: Report non-executable check-mode limitation
+      ansible.builtin.debug:
+        msg: The verified existing file needs executable permissions; version can be checked after apply.
+      when: ansible_check_mode and wt_herdr_existing.stat.exists and not (wt_herdr_existing.stat.executable | default(false))
+    - name: Report fresh-node check-mode limitation
+      ansible.builtin.debug:
+        msg: The selected verified offline release or pinned download would be installed during apply.
+      when: ansible_check_mode and not wt_herdr_existing.stat.exists
+    - name: Recheck installed release checksum before executing it
+      ansible.builtin.stat:
+        path: "{{ wt_herdr_binary }}"
+        follow: false
+        checksum_algorithm: sha256
+      register: wt_herdr_verified
+      when: not ansible_check_mode or wt_herdr_existing.stat.exists
+    - name: Refuse execution when the installed release changed
+      ansible.builtin.assert:
+        that:
+          - wt_herdr_verified.stat.isreg | default(false)
+          - not (wt_herdr_verified.stat.islnk | default(false))
+          - wt_herdr_verified.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256']
+        fail_msg: Installed Herdr differs from the pinned release; it will not be executed.
+      when: not ansible_check_mode or wt_herdr_existing.stat.exists
+    - name: Inspect installed version without starting a session
+      ansible.builtin.command:
+        argv: ["{{ wt_herdr_binary }}", --version]
+      register: wt_herdr_version_result
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode or (wt_herdr_existing.stat.exists and (wt_herdr_existing.stat.executable | default(false)))
+    - name: Show observed version
+      ansible.builtin.debug:
+        var: wt_herdr_version_result.stdout
+      when: not ansible_check_mode or (wt_herdr_existing.stat.exists and (wt_herdr_existing.stat.executable | default(false)))
