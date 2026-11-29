@@ -57,3 +57,14 @@ For a network-disabled amd64 guest, `wt_tailscale_offline_deb` selects the pinne
 On 2026-11-29, a fresh network-disabled Ubuntu TCG guest (`wt-clean-guest-ckd29kz4`) completed storage, baseline, headless, base and research package, monitoring and unprivileged offline Herdr steps. Every repeat apply reported changed=0; the verification reported `node_exporter_http: PASS`, and the host runner exited 0 without a watchdog stop. The headless target was not reboot-tested; this does not validate KVM, Docker, Tailscale enrollment or a real team node.
 
 The later Tailscale-inclusive `wt-clean-guest-pk0x5ku5` run completed with host exit 0; all eight scoped repeat applies reported changed=0. A separate overlay of that guest was booted again without a NIC: `multi-user.target` was active, `graphical.target` inactive, and both `prometheus-node-exporter` and `tailscaled` were enabled and active. Metrics returned HTTP 200 on the loopback-only listener. QEMU exited 0 without a watchdog stop; the network-online wait timed out before the guest continued. This is a TCG reboot and unauthenticated daemon-start check, not Docker installation, KVM, Tailscale enrollment, remote connectivity or a full team-node deployment. Private evidence is under `~/wt-validation/vm/ubuntu24/reboot-check-20261129/`.
+
+## KVM account access
+
+After creating the service account and installing the node's KVM prerequisites, a node owner can preview and apply membership of the existing `kvm` group for both the explicit operator and service user:
+
+```sh
+./bootstrap.sh kvm-check -e wt_kvm_admin_user=OPERATOR
+./bootstrap.sh kvm-apply -e wt_kvm_admin_user=OPERATOR
+```
+
+Replace `OPERATOR` with the local account name. The playbook refuses missing accounts or an absent `kvm` group and appends membership without removing existing supplementary groups. Membership grants the ability to use `/dev/kvm`; it does not grant sudo, and it is not a boundary between guests and their owning host process. Existing sessions need refreshed group membership; check new processes and device ownership with `id -nG`, `getent group kvm`, `ls -l /dev/kvm`, and `test -r /dev/kvm && test -w /dev/kvm`. Verify both accounts and again after a reboot or device recreation. It has been syntax-checked and checked without privilege against existing members on the reference node; clean-node apply and reboot have not yet been validated.

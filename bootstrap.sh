@@ -31,7 +31,9 @@ case "$mode" in
   monitoring-apply) exec "$ansible" playbooks/monitoring.yml --ask-become-pass -e wt_apply_monitoring=true "$@" ;;
   headless-check) exec "$ansible" playbooks/headless.yml --check --diff --ask-become-pass -e wt_apply_headless=true "$@" ;;
   headless-apply) exec "$ansible" playbooks/headless.yml --ask-become-pass -e wt_apply_headless=true "$@" ;;
+  kvm-check) exec "$ansible" playbooks/kvm-access.yml --check --diff --ask-become-pass -e wt_apply_kvm_access=true "$@" ;;
+  kvm-apply) exec "$ansible" playbooks/kvm-access.yml --ask-become-pass -e wt_apply_kvm_access=true "$@" ;;
   herdr-check) exec "$ansible" playbooks/herdr-user.yml --check --diff -e wt_apply_herdr=true "$@" ;;
   herdr-apply) exec "$ansible" playbooks/herdr-user.yml -e wt_apply_herdr=true "$@" ;;
-  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|tailscale-audit|tailscale-check|tailscale-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|tailscale-audit|tailscale-check|tailscale-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|kvm-check|kvm-apply|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
 esac
