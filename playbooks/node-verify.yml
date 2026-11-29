@@ -19,7 +19,8 @@
         - {name: service_identity, argv: [id, '{{ wt_agent_user }}']}
         - {name: boot_target, argv: [systemctl, get-default]}
         - {name: tailscaled, argv: [systemctl, is-active, tailscaled]}
-        - {name: docker, argv: [systemctl, is-active, docker]}
+        - {name: wt_agent_linger, argv: [loginctl, show-user, '{{ wt_agent_user }}', -p, Linger, --value]}
+        - {name: wt_agent_rootless_docker, argv: [pgrep, -u, '{{ wt_agent_user }}', -f, dockerd-rootless]}
         - {name: node_exporter, argv: [systemctl, is-active, prometheus-node-exporter]}
       register: wt_checks
       changed_when: false
@@ -78,7 +79,7 @@
       ansible.builtin.debug:
         msg:
           check: "{{ item.item.name }}"
-          result: "{{ 'PASS' if (item.rc | default(1)) == 0 and (item.item.name != 'boot_target' or item.stdout == 'multi-user.target') else 'PARTIAL' }}"
+          result: "{{ 'PASS' if (item.rc | default(1)) == 0 and (item.item.name != 'boot_target' or item.stdout == 'multi-user.target') and (item.item.name != 'wt_agent_linger' or item.stdout == 'yes') else 'PARTIAL' }}"
           observed: "{{ item.stdout | default('unavailable') }}"
       loop: "{{ wt_checks.results }}"
       loop_control:
