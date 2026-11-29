@@ -8,7 +8,7 @@ Read `BLOCKERS.md` before attempting sudo, credentials, Herdr control, VM change
 
 Ubuntu clean-node evidence: `~/wt-validation/vm/ubuntu24/events.log` and `*-serial.log`. The original TCG no-network VM passed storage apply/repeat but revealed a post-check missing-HOME error. A fix is committed and passed the clean and snapshot-restored TCG guest tests, with storage and baseline repeat applies reporting `changed=0`. The scoped summary is in `~/wt-validation/vm/ubuntu24/REPORT.md`. This does not exercise KVM. Do not start duplicate VMs.
 
-Herdr context: an older shared app-server lacked `HERDR_ENV`, but the current new session has verified genuine pane context. Every future command process must check `HERDR_ENV=1` and read `herdr --skill` before control. Never fabricate it, stop the shared daemon, or remove writer locks.
+Herdr context: a prior new session verified genuine pane context, but a later command runner again lacked `HERDR_ENV` despite the visible TUI being inside Herdr. Every future command process must check `HERDR_ENV=1` and read `herdr --skill` before control. Never fabricate it, stop the shared daemon, or remove writer locks.
 
 ## Resume instructions for a new agent
 
@@ -111,3 +111,7 @@ A separate unique TCG guest `wt-clean-guest-i_w81kgz` is currently testing the o
 `wt-clean-guest-i_w81kgz` completed: storage, baseline, headless, base/research packages and offline unprivileged Herdr each repeated with changed=0. Headless boot was not tested after reboot; the root-run verification sees a different Herdr home and remains PARTIAL. A new unique `wt-clean-guest-ckd29kz4` QEMU guest is currently running the extended monitoring test using a separate signed offline repository; check running processes before another VM.
 
 `integrations/codex-resume/` is an unenabled experiment for new dedicated CLI jobs. Real harmless tests confirmed thread creation, prompt receipt, completion and normal same-thread follow-up, as well as a transient systemd start and completed-job non-reexecution. Quota-reset behavior and reboot recovery are fixture-tested only; session-level external ownership and check-to-send races remain. It is not applied to the current conversation or any research session.
+
+## Current command-runner Herdr context
+
+On 2026-11-29 the current command runner reported `HERDR_ENV` and `HERDR_PANE_ID` unset. `herdr --skill` was reread; no Herdr pane-control commands were issued from this runner. The visible TUI being in Herdr does not establish the command process's context. Start a new conversation in a genuine pane with environment inheritance before resuming Herdr controls; do not fabricate variables or stop existing daemons.
