@@ -16,7 +16,7 @@ WhateverTakes standard research-node environment: Ansible playbooks, a staged `b
 | Base packages | `packages-apply`: `ca-certificates curl git jq python3-venv` | CLI prerequisites |
 | Research toolchain | `research-apply`: `build-essential cmake clang libclang-rt-dev gdb` | Builds, Clang sanitizers (ASan/UBSan), libFuzzer, debugging |
 | Monitoring | `monitoring-apply`: prometheus-node-exporter bound to `127.0.0.1:9100`, lm-sensors, htop | Local metrics and sensors; no port exposed |
-| Headless | `headless-apply` (separate opt-in): default boot target `multi-user.target` | Runs without a desktop session; rollback in [docs/headless.md](docs/headless.md) |
+| Headless | `headless-apply` (separate opt-in): default boot target `multi-user.target`, kernel `consoleblank=60` via a GRUB drop-in | Runs without a desktop session; an always-connected monitor goes dark after reboot; rollback in [docs/headless.md](docs/headless.md) |
 | Tailscale | `tailscale-apply`: Tailscale package from your trusted APT source (pinned 1.104.7 with SHA-256 for offline `.deb`). Enrollment is manual | Private network transport; no keys or ACLs in Git |
 | SSH | OpenSSH over Tailscale, owner-managed | Remote shell; host keys verified out of band |
 | Herdr | `herdr-apply` (no sudo): pinned Herdr 0.9.5 in `~/.local/bin`, checksum verified, never overwrites a different binary | Agent panes and sessions; Herdr Machines for later multi-node use |
