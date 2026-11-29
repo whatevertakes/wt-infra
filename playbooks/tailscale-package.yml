@@ -1,0 +1,82 @@
+---
+- name: Prepare Tailscale package without enrolling an account
+  hosts: all
+  gather_facts: true
+  become: false
+  vars_files:
+    - ../vars/tailscale-release.yml
+  vars:
+    wt_tailscale_package: tailscale
+    wt_tailscale_offline_deb: ''
+  tasks:
+    - name: Require explicit selection and supported Ubuntu
+      tags: [always]
+      ansible.builtin.assert:
+        that:
+          - wt_apply_tailscale_package | default(false) | bool
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+          - wt_tailscale_package is match('^tailscale(=[A-Za-z0-9.+:~_-]+)?$')
+        fail_msg: Tailscale package step requires explicit selection on Ubuntu 24.04.
+    - name: Inspect installed package
+      ansible.builtin.package_facts:
+        manager: apt
+    - name: Report installed state
+      ansible.builtin.debug:
+        msg:
+          installed: "{{ 'tailscale' in ansible_facts.packages }}"
+          note: 'This step does not enroll, authenticate or configure Tailscale, or request a service start; conventional service-start hooks are restricted by policy_rc_d. Review the package source and dependencies.'
+    - name: Inspect APT lists before package action
+      tags: [wt_tailscale_install]
+      ansible.builtin.stat:
+        path: /var/lib/apt/lists
+        follow: false
+      register: wt_tailscale_apt_lists
+    - name: Require an existing safe APT lists directory
+      tags: [wt_tailscale_install]
+      ansible.builtin.assert:
+        that:
+          - wt_tailscale_apt_lists.stat.isdir | default(false)
+          - not (wt_tailscale_apt_lists.stat.islnk | default(false))
+    - name: Inspect pinned local Tailscale package
+      tags: [wt_tailscale_install]
+      ansible.builtin.stat:
+        path: "{{ wt_tailscale_offline_deb }}"
+        follow: false
+        checksum_algorithm: sha256
+      register: wt_tailscale_deb
+      when: wt_tailscale_offline_deb | length > 0
+    - name: Require pinned amd64 offline package
+      tags: [wt_tailscale_install]
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['architecture'] == 'x86_64'
+          - wt_tailscale_offline_deb is match('^/')
+          - wt_tailscale_deb.stat.isreg | default(false)
+          - not (wt_tailscale_deb.stat.islnk | default(false))
+          - wt_tailscale_deb.stat.checksum | default('') == wt_tailscale_sha256_amd64
+        fail_msg: The offline package must be the pinned amd64 release.
+      when: wt_tailscale_offline_deb | length > 0
+    - name: Install pinned offline Tailscale package without requesting service start
+      tags: [wt_tailscale_install]
+      become: true
+      ansible.builtin.apt:
+        deb: "{{ wt_tailscale_offline_deb }}"
+        update_cache: false
+        auto_install_module_deps: false
+        install_recommends: false
+        fail_on_autoremove: true
+        policy_rc_d: 101
+      when: wt_tailscale_offline_deb | length > 0
+    - name: Install selected Tailscale package without starting services
+      tags: [wt_tailscale_install]
+      become: true
+      ansible.builtin.apt:
+        name: "{{ wt_tailscale_package }}"
+        state: present
+        update_cache: false
+        auto_install_module_deps: false
+        install_recommends: false
+        fail_on_autoremove: true
+        policy_rc_d: 101
+      when: wt_tailscale_offline_deb | length == 0

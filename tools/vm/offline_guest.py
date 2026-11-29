@@ -63,7 +63,7 @@ run() {
  echo "WT_${label}_EXIT=$rc"
  grep -E 'PLAY RECAP|localhost[[:space:]]+:' "/tmp/$label.log" || true
  case "$label" in
-  verify|storage_repeat|baseline_repeat|headless_repeat|monitoring_check|monitoring_apply|monitoring_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
+  verify|storage_repeat|baseline_repeat|headless_repeat|monitoring_check|monitoring_apply|monitoring_repeat|tailscale_check|tailscale_apply|tailscale_repeat|packages_audit|research_audit|packages_check|packages_apply|packages_repeat|research_check|research_apply|research_repeat)
    echo "WT_${label}_LOG_BEGIN"; cat "/tmp/$label.log"; echo "WT_${label}_LOG_END" ;;
   *) if [ "$rc" -ne 0 ]; then tail -35 "/tmp/$label.log"; fi ;;
  esac
@@ -93,6 +93,11 @@ if [ "${1:-full}" = packages-install ] || [ "${1:-full}" = full-offline ]; then
  run research_check playbooks/research-packages.yml --check --diff -e wt_apply_research_packages=true || exit 1
  run research_apply playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
  run research_repeat playbooks/research-packages.yml -e wt_apply_research_packages=true || exit 1
+ if [ -f /mnt/wtseed/tailscale-release.deb ]; then
+  run tailscale_check playbooks/tailscale-package.yml --check --diff -e wt_apply_tailscale_package=true -e wt_tailscale_offline_deb=/mnt/wtseed/tailscale-release.deb || exit 1
+  run tailscale_apply playbooks/tailscale-package.yml -e wt_apply_tailscale_package=true -e wt_tailscale_offline_deb=/mnt/wtseed/tailscale-release.deb || exit 1
+  run tailscale_repeat playbooks/tailscale-package.yml -e wt_apply_tailscale_package=true -e wt_tailscale_offline_deb=/mnt/wtseed/tailscale-release.deb || exit 1
+ fi
  if [ -f /mnt/wtseed/test-monitoring ]; then
   run monitoring_check playbooks/monitoring.yml --check --diff -e wt_apply_monitoring=true || exit 1
   run monitoring_apply playbooks/monitoring.yml -e wt_apply_monitoring=true || exit 1
@@ -197,11 +202,12 @@ def main():
     p.add_argument('--headless', action='store_true', help='also test opt-in headless target in this guest, no reboot')
     p.add_argument('--monitoring', action='store_true', help='also test monitoring inside the disposable guest')
     p.add_argument('--herdr-offline', type=Path, help='also test non-root Herdr install from pinned local artifact')
+    p.add_argument('--tailscale-offline', type=Path, help='also test pinned Tailscale package without enrollment')
     p.add_argument('--repo-reviewed', action='store_true', help='confirm repository indexes and complete deb bundle were verified before the VM test')
     p.add_argument('--evidence-parent', type=Path, required=True, help='existing local evidence directory')
     a = p.parse_args()
-    if (a.headless or a.herdr_offline or a.monitoring) and not a.full_offline:
-        raise ValueError('--headless, --monitoring and --herdr-offline require --full-offline')
+    if (a.headless or a.herdr_offline or a.monitoring or a.tailscale_offline) and not a.full_offline:
+        raise ValueError('--headless, --monitoring, --herdr-offline and --tailscale-offline require --full-offline')
     if a.full_offline and not a.offline_repo:
         raise ValueError('--full-offline requires --offline-repo')
     require_completed_observation(a.observation, a.observation_reviewed)
@@ -306,6 +312,22 @@ def main():
             raise ValueError('Herdr artifact does not match committed pinned checksum')
         shutil.copyfile(artifact, seed / 'herdr-release')
         os.chmod(seed / 'herdr-release', 0o644)
+    if a.tailscale_offline:
+        artifact = a.tailscale_offline.resolve(strict=True)
+        if a.tailscale_offline.is_symlink() or not artifact.is_file():
+            raise ValueError('Tailscale artifact must be a regular file and not a symlink')
+        release = subprocess.check_output(['git', '-C', str(REPO), 'show', commit + ':vars/tailscale-release.yml'], text=True)
+        asset = re.search(r'(?m)^wt_tailscale_sha256_amd64: ([a-f0-9]{64})$', release)
+        if not asset:
+            raise ValueError('pinned Tailscale checksum not found in committed release vars')
+        sha = hashlib.sha256()
+        with artifact.open('rb') as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b''):
+                sha.update(chunk)
+        if sha.hexdigest() != asset.group(1):
+            raise ValueError('Tailscale artifact does not match committed pinned checksum')
+        shutil.copyfile(artifact, seed / 'tailscale-release.deb')
+        os.chmod(seed / 'tailscale-release.deb', 0o644)
     (seed / 'meta-data').write_text('instance-id: wt-' + output.name + '\nlocal-hostname: wt-vm-test\n')
     if sources:
         (seed / 'wt-offline.list').write_text('\n'.join(sources) + '\n')
@@ -362,6 +384,8 @@ def main():
         labels += ['herdr_check', 'herdr_apply', 'herdr_repeat']
     if a.monitoring:
         labels += ['monitoring_check', 'monitoring_apply', 'monitoring_repeat']
+    if a.tailscale_offline:
+        labels += ['tailscale_check', 'tailscale_apply', 'tailscale_repeat']
     evidence = ['WT_DPKG_STATUS_BEGIN', 'WT_DPKG_STATUS_EXIT=0', 'WT_DPKG_STATUS_END',
                 'WT_APT_POLICY_BEGIN', 'WT_APT_POLICY_EXIT=0', 'WT_APT_POLICY_END',
                 'WT_APT_SIMULATE_BEGIN', 'WT_APT_SIMULATE_EXIT=', 'WT_APT_SIMULATE_END']
@@ -385,6 +409,8 @@ def main():
             repeats += ['herdr_repeat']
         if a.monitoring:
             repeats += ['monitoring_repeat']
+        if a.tailscale_offline:
+            repeats += ['tailscale_repeat']
         for repeat in repeats:
             match = re.search(r'WT_' + repeat + r'_LOG_BEGIN(.*?)WT_' + repeat + r'_LOG_END', serial, re.S)
             if not match or not re.search(r'localhost\s*:\s*ok=\d+\s+changed=0\b.*failed=0\b', match.group(1)):

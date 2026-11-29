@@ -24,11 +24,14 @@ case "$mode" in
   research-audit) exec "$ansible" playbooks/research-packages.yml -e wt_apply_research_packages=true --skip-tags wt_research_install "$@" ;;
   research-check) exec "$ansible" playbooks/research-packages.yml --check --diff --ask-become-pass -e wt_apply_research_packages=true "$@" ;;
   research-apply) exec "$ansible" playbooks/research-packages.yml --ask-become-pass -e wt_apply_research_packages=true "$@" ;;
+  tailscale-audit) exec "$ansible" playbooks/tailscale-package.yml -e wt_apply_tailscale_package=true --skip-tags wt_tailscale_install "$@" ;;
+  tailscale-check) exec "$ansible" playbooks/tailscale-package.yml --check --diff --ask-become-pass -e wt_apply_tailscale_package=true "$@" ;;
+  tailscale-apply) exec "$ansible" playbooks/tailscale-package.yml --ask-become-pass -e wt_apply_tailscale_package=true "$@" ;;
   monitoring-check) exec "$ansible" playbooks/monitoring.yml --check --diff --ask-become-pass -e wt_apply_monitoring=true "$@" ;;
   monitoring-apply) exec "$ansible" playbooks/monitoring.yml --ask-become-pass -e wt_apply_monitoring=true "$@" ;;
   headless-check) exec "$ansible" playbooks/headless.yml --check --diff --ask-become-pass -e wt_apply_headless=true "$@" ;;
   headless-apply) exec "$ansible" playbooks/headless.yml --ask-become-pass -e wt_apply_headless=true "$@" ;;
   herdr-check) exec "$ansible" playbooks/herdr-user.yml --check --diff -e wt_apply_herdr=true "$@" ;;
   herdr-apply) exec "$ansible" playbooks/herdr-user.yml -e wt_apply_herdr=true "$@" ;;
-  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|tailscale-audit|tailscale-check|tailscale-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
 esac
