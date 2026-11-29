@@ -51,4 +51,4 @@ See [headless scope, recovery and optional Drive runbook](docs/headless.md). Rev
 
 ## Team node bootstrap (partial)
 
-`./bootstrap.sh audit` runs an unprivileged hardware and OS preflight. `check`, `apply`, and `verify` are available for the initial account/storage role; `herdr-check` and `herdr-apply` manage a pinned user-level Herdr binary; they do not yet provision a complete research node. Review [the team node guide](docs/team-node.md), [status](STATUS.md), and [blockers](BLOCKERS.md) first. No clean-node deployment has been verified.
+`./bootstrap.sh audit` runs an unprivileged hardware and OS preflight. `check`, `apply`, and `verify` are available for the initial account/storage role; `herdr-check` and `herdr-apply` manage a pinned user-level Herdr binary; they do not yet provision a complete research node. Review [the team node guide](docs/team-node.md), [staged onboarding and integration runbook](docs/team-node-handoff.md), [status](STATUS.md), and [blockers](BLOCKERS.md) first. Selected stages passed in clean TCG guests; complete deployment remains unverified.

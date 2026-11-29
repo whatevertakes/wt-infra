@@ -1,0 +1,16 @@
+# Reference node observation review
+
+The 2026-11-28/29 observation completed 86,400 monotonic seconds and 1,440 samples. The sampled Docker, Tailscale, NetworkManager and Drive mount states had no observed outages. Sampling is not an end-to-end connectivity or availability guarantee. The CPU stress run completed 12 workers with no failures; a separate privileged memtester locked and tested 16 GiB with exit 0. Three bounded file-based fio jobs reported no errors. SMART reported health passed and zero media errors, but its self-test log returned Invalid Field and remains unverified. These observations do not exclude intermittent hardware faults.
+
+The retained kernel evidence supports the following scoped interpretation:
+
+* Three NVIDIA/display workqueue messages report long CPU occupancy in hotplug and output polling callbacks. They suggest a graphics-driver or display-path scheduling issue, not proof of a defective GPU. No sustained GPU workload was tested.
+* Overlayfs reported file-handle incompatibility and `xino=off` fallback on rootless Docker storage. This is a compatibility fallback, not itself evidence of storage corruption.
+* A memory-cgroup OOM occurred during the intentional 32 MiB container limit test; the cgroup stack and killed test process support a local limit event, not a host-wide OOM conclusion.
+* A FAT volume was reported improperly unmounted. Its consistency and cause remain unknown; do not repair it without identifying the device and arranging an appropriate maintenance procedure. NVMe enumeration changed after a subsequent boot, so historical `/dev/nvme*` names must not identify a current disk without stable-identity verification.
+* A namespace reported old NGUID fallback when no UUID was available; this is an identification fallback and does not alone establish media failure. The short hrtimer delay message and suppressed-callback counts likewise do not establish a hardware fault.
+* UFW block records demonstrate packets were dropped under the existing firewall policy; they do not establish either network failure or malicious intent. Remote end-to-end connectivity remains untested.
+
+After the subsequent boot on 2026-11-29, Docker, Tailscale and NetworkManager were enabled and active; the `wt-agent` account had lingering enabled. The user GTK portal was failed. This snapshot is not a headless-reboot or remote recovery test. The NVIDIA management command responded, but does not validate GPU load stability.
+
+The CPU exposes SVM, `kvm_amd` and `kvm` are loaded, and `/dev/kvm` exists. This indicates virtualization is exposed by firmware to Linux; it does not prove a guest can run. At inspection the device was owned by `root:kvm` with mode `0660`, the `kvm` group had no members, and the invoking account could not access it. No KVM test or permission change was made. A system administrator can grant the intended operator access with `sudo usermod -aG kvm choijiwng`; a new login is needed for the added supplementary group. This broadens access to the KVM device. Then check `id -nG` and `test -r /dev/kvm && test -w /dev/kvm && echo KVM_ACCESS_OK`, and run the bounded KVM initialization and disposable no-network guest procedure in [step 10 follow-up](step10-followup.md). TCG evidence must not be treated as KVM isolation evidence.
