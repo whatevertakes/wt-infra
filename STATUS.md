@@ -10,3 +10,5 @@ This release provides a partial, opt-in Ubuntu 24.04 node bootstrap and an opera
 - Personal Drive service and local backup have limited reference tests; off-host restore, outage independence and real-node integration remain open.
 
 See [the operator guide](docs/team-node-handoff.md), [handoff](HANDOFF.md), [blockers](BLOCKERS.md), and [reference node review](docs/reference-node-observation-review.md).
+
+- Team account and optional wt-agent sudo automation is a proposed code change; real team nodes, tailnet policy, 4×3 SSH, remote Herdr and AI CLI full-access propagation have not been validated.

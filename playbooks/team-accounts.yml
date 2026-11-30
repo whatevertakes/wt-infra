@@ -1,0 +1,76 @@
+---
+- name: Prepare dedicated team identities and opt-in administrator access
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    wt_team_users: [wt-cjw, wt-phs, wt-khw, wt-lje]
+    wt_link_users: [wt-link-cjw, wt-link-phs, wt-link-khw, wt-link-lje]
+    wt_agent_root: false
+  tasks:
+    - name: Require owner opt-in on supported dedicated nodes
+      ansible.builtin.assert:
+        that:
+          - wt_apply_team | default(false) | bool
+          - wt_dedicated_node_consent | default(false) | bool
+          - wt_team_users == ['wt-cjw', 'wt-phs', 'wt-khw', 'wt-lje']
+          - wt_link_users == ['wt-link-cjw', 'wt-link-phs', 'wt-link-khw', 'wt-link-lje']
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] == '24.04'
+        fail_msg: Explicit dedicated-node owner consent and Ubuntu 24.04 are required.
+    - name: Validate existing complete sudoers before changes
+      ansible.builtin.command: /usr/sbin/visudo -c
+      changed_when: false
+      check_mode: false
+    - name: Read existing accounts
+      ansible.builtin.getent:
+        database: passwd
+    - name: Create missing team and link accounts without altering existing identities
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /bin/bash
+        create_home: true
+        password_lock: true
+      loop: "{{ wt_team_users + wt_link_users }}"
+      when: item not in ansible_facts.getent_passwd
+    - name: Install independent team administrator rules with syntax validation
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/90-wt-team
+        content: |
+          # Dedicated WT node: team administrators have full host root access.
+          {% for user in wt_team_users %}
+          {{ user }} ALL=(ALL:ALL) NOPASSWD: ALL
+          {% endfor %}
+        owner: root
+        group: root
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s
+        backup: true
+    - name: Require existing service account before enabling agent root
+      ansible.builtin.assert:
+        that:
+          - "'wt-agent' in ansible_facts.getent_passwd"
+        fail_msg: Provision wt-agent with the existing storage workflow first.
+      when: wt_agent_root | bool
+    - name: Configure separately selected service account root access
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/91-wt-agent
+        content: "# Full host root; dedicated consenting nodes only.\nwt-agent ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s
+        backup: true
+      when: wt_agent_root | bool
+    - name: Validate complete sudoers policy after changes
+      ansible.builtin.command: /usr/sbin/visudo -c
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Verify noninteractive team sudo
+      ansible.builtin.command:
+        argv: [sudo, -n, -u, "{{ item }}", sudo, -n, /usr/bin/id, -u]
+      register: wt_sudo_test
+      changed_when: false
+      failed_when: wt_sudo_test.rc != 0 or wt_sudo_test.stdout != '0'
+      loop: "{{ wt_team_users + (['wt-agent'] if wt_agent_root | bool else []) }}"
+      when: not ansible_check_mode

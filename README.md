@@ -8,6 +8,10 @@ WhateverTakes 표준 보안 연구 환경. 네이티브 Ubuntu 24.04 LTS 기반 
 
 <a id="standard-environment"></a>
 
+## 팀 통합 및 기존 노드 업데이트
+
+기존 STEP 0~6 이후 [팀 통합·마이그레이션](docs/team-integration.md)에서 공통 Tailnet, 개인별 공동 관리자, 교차 SSH, Herdr Machines 및 검증을 진행한다. **[AI AUTO]** 분석·체크·적용·검증, **[HUMAN CLI]** 최초 sudo 및 콘솔 작업, **[HUMAN MANUAL]** 로그인·관리 콘솔 설정으로 구분한다. 팀 통합 및 AI CLI 고자율 설정은 아직 실제 전체 노드에서 검증되지 않았다.
+
 ## 표준 연구 환경
 
 | 영역 | 구성 | 효과 |
