@@ -1,0 +1,453 @@
+{
+  "tagOwners": {
+    "tag:wt-node-cjw": [],
+    "tag:wt-node-phs": [],
+    "tag:wt-node-khw": [],
+    "tag:wt-node-lje": []
+  },
+  "hosts": {
+    "example-client-cjw": "100.64.100.1",
+    "example-client-phs": "100.64.100.2",
+    "example-client-khw": "100.64.100.3",
+    "example-client-lje": "100.64.100.4",
+    "example-unapproved": "100.64.100.99"
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": [
+        "example-client-cjw",
+        "example-client-phs",
+        "example-client-khw",
+        "example-client-lje"
+      ],
+      "dst": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": [
+        "tag:wt-node-cjw"
+      ],
+      "dst": [
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": [
+        "tag:wt-node-phs"
+      ],
+      "dst": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": [
+        "tag:wt-node-khw"
+      ],
+      "dst": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "action": "accept",
+      "proto": "tcp",
+      "src": [
+        "tag:wt-node-lje"
+      ],
+      "dst": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22"
+      ]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "check",
+      "src": [
+        "cjw@example.invalid"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-cjw"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
+        "tag:wt-node-cjw"
+      ],
+      "dst": [
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-link-cjw"
+      ]
+    },
+    {
+      "action": "check",
+      "src": [
+        "phs@example.invalid"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-phs"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
+        "tag:wt-node-phs"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-link-phs"
+      ]
+    },
+    {
+      "action": "check",
+      "src": [
+        "khw@example.invalid"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-khw"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
+        "tag:wt-node-khw"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-link-khw"
+      ]
+    },
+    {
+      "action": "check",
+      "src": [
+        "lje@example.invalid"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "users": [
+        "wt-lje"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
+        "tag:wt-node-lje"
+      ],
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw"
+      ],
+      "users": [
+        "wt-link-lje"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "src": "example-client-cjw",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "example-client-phs",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "example-client-khw",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "example-client-lje",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "example-unapproved",
+      "proto": "tcp",
+      "deny": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "tag:wt-node-cjw",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "tag:wt-node-phs",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-khw:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "tag:wt-node-khw",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-lje:22"
+      ]
+    },
+    {
+      "src": "tag:wt-node-lje",
+      "proto": "tcp",
+      "accept": [
+        "tag:wt-node-cjw:22",
+        "tag:wt-node-phs:22",
+        "tag:wt-node-khw:22"
+      ]
+    }
+  ],
+  "sshTests": [
+    {
+      "src": "cjw@example.invalid",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "check": [
+        "wt-cjw"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-phs",
+        "wt-khw",
+        "wt-lje"
+      ]
+    },
+    {
+      "src": "tag:wt-node-cjw",
+      "dst": [
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "accept": [
+        "wt-link-cjw"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-khw",
+        "wt-lje",
+        "wt-link-phs",
+        "wt-link-khw",
+        "wt-link-lje"
+      ]
+    },
+    {
+      "src": "phs@example.invalid",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "check": [
+        "wt-phs"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-khw",
+        "wt-lje"
+      ]
+    },
+    {
+      "src": "tag:wt-node-phs",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "accept": [
+        "wt-link-phs"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-khw",
+        "wt-lje",
+        "wt-link-cjw",
+        "wt-link-khw",
+        "wt-link-lje"
+      ]
+    },
+    {
+      "src": "khw@example.invalid",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "check": [
+        "wt-khw"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-lje"
+      ]
+    },
+    {
+      "src": "tag:wt-node-khw",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-lje"
+      ],
+      "accept": [
+        "wt-link-khw"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-khw",
+        "wt-lje",
+        "wt-link-cjw",
+        "wt-link-phs",
+        "wt-link-lje"
+      ]
+    },
+    {
+      "src": "lje@example.invalid",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw",
+        "tag:wt-node-lje"
+      ],
+      "check": [
+        "wt-lje"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-khw"
+      ]
+    },
+    {
+      "src": "tag:wt-node-lje",
+      "dst": [
+        "tag:wt-node-cjw",
+        "tag:wt-node-phs",
+        "tag:wt-node-khw"
+      ],
+      "accept": [
+        "wt-link-lje"
+      ],
+      "deny": [
+        "root",
+        "wt-agent",
+        "wt-cjw",
+        "wt-phs",
+        "wt-khw",
+        "wt-lje",
+        "wt-link-cjw",
+        "wt-link-phs",
+        "wt-link-khw"
+      ]
+    }
+  ]
+}

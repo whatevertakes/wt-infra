@@ -11,14 +11,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ansible-core
-        run: pipx install 'ansible-core>=2.21,<2.22'
+        run: pipx install 'ansible-lint==26.11.1'
       - name: Ansible syntax check
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           for p in playbooks/*.yml; do ansible-playbook --syntax-check "$p"; done
+      - name: Ansible lint (existing repository minimum profile)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          ansible-lint --profile min playbooks roles
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: ShellCheck
+        run: shellcheck bootstrap.sh tools/local-copy.sh integrations/herdr/agent.sh examples/local-harness/*.sh tests/team-accounts-container.sh
+      - name: Team accounts in disposable Ubuntu container
+        run: tests/team-accounts-container.sh
       - name: Shell syntax
         run: for s in bootstrap.sh tools/local-copy.sh integrations/herdr/agent.sh examples/local-harness/*.sh; do bash -n "$s"; done
       - name: Python checks
         run: |
           python3 -m py_compile tools/step10/*.py examples/local-harness/*.py
           python3 -m unittest discover -s examples/local-harness -p 'test_*.py'
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          python3 -m unittest discover -s tests/team -p 'test_*.py'
+          python3 -m py_compile tools/ai-profile/*.py

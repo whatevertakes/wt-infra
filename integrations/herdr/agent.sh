@@ -46,7 +46,7 @@ case "$operation" in
     }
     printf '%s\n' "$result"
     result_status=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["agent"].get("agent_status", "unknown"))' <<< "$result")
-    if [[ $result_status != idle && $result_status != done ]]; then
+    if [[ $result_status != idle && $result_status != "done" ]]; then
       printf 'Agent settled in state %s; inspect it before proceeding.\n' "$result_status" >&2
       exit 3
     fi
@@ -75,7 +75,7 @@ except (KeyError,TypeError,ValueError) as e:
     }
     printf '%s\n' "$result"
     result_status=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["agent"].get("agent_status", "unknown"))' <<< "$result")
-    if [[ $result_status != idle && $result_status != done ]]; then
+    if [[ $result_status != idle && $result_status != "done" ]]; then
       printf 'Agent settled in state %s; inspect it before proceeding.\n' "$result_status" >&2
       exit 3
     fi

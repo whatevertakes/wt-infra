@@ -45,7 +45,7 @@ WhateverTakes 표준 보안 연구 환경. 네이티브 Ubuntu 24.04 LTS 기반 
 
 모든 작업은 **개인 Ubuntu 계정**에서 진행한다. root나 `wt-agent`로 전체 설치를 실행하지 않는다. 이미 설치·로그인이 정상인 항목은 건너뛰고 기존 설정 변경 전에는 검토한다.
 
-### STEP 0. Firefox에서 개인 계정 로그인
+### STEP 0. [HUMAN MANUAL] Firefox에서 개인 계정 로그인
 
 Ubuntu를 부팅하고 Firefox에서 아래 사이트에 로그인한다.
 
@@ -56,7 +56,7 @@ Ubuntu를 부팅하고 Firefox에서 아래 사이트에 로그인한다.
 
 브라우저 로그인과 CLI 인증은 별개다.
 
-### STEP 1. GitHub 및 Codex CLI 준비
+### STEP 1. [HUMAN CLI / HUMAN MANUAL] GitHub 및 Codex CLI 준비
 
 터미널을 연다. (`Ctrl + Alt + T`)
 
@@ -109,7 +109,7 @@ codex login status
 
 개인 ChatGPT 계정으로 인증한다. 로그인 코드, 토큰, 인증 파일을 AI 채팅이나 Git에 붙여넣지 않는다.
 
-### STEP 2. wt-infra 다운로드 및 Herdr 설치
+### STEP 2. [HUMAN CLI / AI AUTO] wt-infra 다운로드 및 Herdr 설치
 
 ```sh
 git clone https://github.com/whatevertakes/wt-infra.git ~/Projects/wt-infra
@@ -133,7 +133,7 @@ ansible-playbook --version
 
 별도의 최신 Herdr 설치 명령 대신 기존 체크섬 고정 설치를 사용한다. 초기 `PARTIAL`은 아직 준비되지 않은 항목을 뜻하며 검증 통과가 아니다. check/apply 실패 시 중단하고 원인을 확인한다.
 
-### STEP 3. Tailscale SSH 구축 및 노트북으로 이동
+### STEP 3. [HUMAN CLI / HUMAN MANUAL] Tailscale SSH 구축 및 노트북으로 이동
 
 **3-1. Tailscale APT 저장소 준비**
 
@@ -203,7 +203,7 @@ codex login status
 
 **여기부터 노트북으로 원격 작업한다.** 원격 연결 및 로컬 복구 경로 확인 전에는 헤드리스 모드를 적용하지 않는다.
 
-### STEP 4. Herdr에서 Codex 실행
+### STEP 4. [HUMAN CLI / AI AUTO] Herdr에서 Codex 실행
 
 노트북 SSH 세션의 저장소 경로에서 Herdr를 실행한다.
 
@@ -232,7 +232,7 @@ Codex에 아래 프롬프트를 복사하여 입력한다.
 >
 > 명시적 승인 없이 레포 수정, 격리 우회, 재부팅, 접근 정책 변경을 하지 마라. 실제 검증 결과와 남은 한계를 구분하여 보고해라.
 
-### STEP 5. 나머지 표준 연구 환경 구축
+### STEP 5. [AI AUTO / HUMAN CLI] 나머지 표준 연구 환경 구축
 
 Codex의 도움을 받아 일반 Herdr 셸 pane에서 아래 명령을 **한 번에 하나씩** 실행한다. 각 check 결과를 검토하고 승인한 뒤 해당 apply를 실행한다. sudo 비밀번호는 터미널에서 직접 입력하며 AI 채팅에는 입력하지 않는다.
 
@@ -263,7 +263,7 @@ Codex의 도움을 받아 일반 Herdr 셸 pane에서 아래 명령을 **한 번
 
 Herdr와 Tailscale은 STEP 2–3에서 설치했으므로 문제가 발견되지 않는 한 반복하지 않는다. 기존 플레이북과 check/apply 절차를 유지하고 오류 시 중단한다.
 
-### STEP 6. 연구 실행 환경 및 최종 검증
+### STEP 6. [AI AUTO / HUMAN CLI] 연구 실행 환경 및 최종 검증
 
 1. **Rootless Docker:** [wt-agent 수동 설정 가이드](docs/team-node.md#manual-rootless-docker-setup-for-a-dedicated-service-account)를 명령 블록 단위로 진행한다.
 2. **KVM:** `sudo apt install qemu-system-x86 qemu-utils` 실행 후 `./bootstrap.sh kvm-check -e wt_kvm_admin_user="$USER"`로 검토하고 승인 후 `./bootstrap.sh kvm-apply -e wt_kvm_admin_user="$USER"`를 실행한다. 로그아웃 후 다시 로그인한다(필요하면 Herdr도 새 세션으로 시작). `test -r /dev/kvm && test -w /dev/kvm && echo KVM_OK`로 개인 계정 권한을 확인하고 서비스 계정 권한 및 실제 게스트 실행도 별도 검증한다.
@@ -277,15 +277,17 @@ Herdr와 Tailscale은 STEP 2–3에서 설치했으므로 문제가 발견되지
 ## 개인 연구 시작
 
 - 승인된 연구 대상과 작업 파일은 `/srv/wt/projects`, `/srv/wt/workspace` (wt-agent 소유), 결과는 `/srv/wt/artifacts`, 체크포인트는 `/srv/wt/checkpoints`에 보관한다.
-- 신뢰할 수 없는 코드는 호스트에서 직접 빌드하거나 퍼징하지 않는다. **`--network none`과 메모리·PID 제한을 적용한 Rootless Docker 컨테이너** 또는 **네트워크 없는 KVM 게스트**에서 실행한다. [실행 예제](examples/local-harness/README.md). 이 구성만으로 악성 코드에 대한 격리가 보장되지는 않는다.
+- 신뢰할 수 없는 코드는 호스트에서 직접 빌드하거나 퍼징하지 않는다. 별도로 검증된 실행 경계에서만 실행한다. `--network none`과 자원 제한을 적용한 Rootless Docker 또는 네트워크 없는 KVM은 검증이 필요한 구성 요소다. [실행 예제](examples/local-harness/README.md). 이 구성만으로 악성 코드에 대한 격리가 보장되지는 않는다.
 - 개인 계정으로 로그인한 Codex를 Herdr pane에서 사용한다. 허가된 대상만 연구한다.
 - 장시간 연구 중 `sensors`, `htop`, `curl -s 127.0.0.1:9100/metrics`, `journalctl -k`로 상태를 확인한다.
 
 <a id="connect-team-nodes-later"></a>
 
-## 팀 연구 노드 연결 (추후)
+## STEP 7–12. 팀 연구 노드 연결
 
-두 번째 노드 설치 후 양쪽 소유자가 동의하면 Tailnet 신원과 SSH 호스트 키 지문을 비공개로 교환하여 확인한다. Herdr에서 `herdr machine add SSH_TARGET --label NODE_LABEL`로 등록하고 `herdr machine status NODE_LABEL --json`으로 확인한다.
+**[AI AUTO]** [팀 통합 절차](docs/team-integration.md)에 따라 계정 및 정책 변경을 점검하고 교차 연결을 검증한다. **[HUMAN MANUAL]** Tailnet 관리자가 사용자 역할, 장치, 정책과 태그를 확인한다. **[HUMAN CLI]** 소유자는 콘솔을 확보하고 최초 인증을 수행한다. 실제 장치 및 서버 소유자를 먼저 확정한다.
+
+계정별 전용 연구 실행 환경은 [AI CLI 프로필](docs/ai-cli-profile.md)에서 미리 확인하고 선택적으로 적용한다. 기존 개인 환경은 별도다. Herdr Machines는 팀 계정으로 원격 SSH를 확인한 뒤 등록한다.
 
 Tailnet에 보인다는 이유만으로 접속하지 않는다. [승인된 노드 간 연결 절차](docs/team-node-handoff.md#register-and-test-an-authorized-pair), [Herdr 연동 가이드](docs/herdr-integration.md)를 참고한다. Tailscale SSH를 통한 Herdr Machines 연동은 별도 검증이 필요하다.
 

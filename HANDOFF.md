@@ -12,4 +12,4 @@ Research results and checkpoints should be written locally first. A small local 
 
 ## Team integration work in progress
 
-See `docs/team-integration.md`. The team account playbook is unverified on a disposable node and must not be treated as deployment-ready. Review existing named accounts before granting root. Team policy, effective CLI autonomy, SSH matrices and Herdr remote validation remain open; no actual node or tailnet was changed by this work.
+See `docs/team-integration.md`. The team account playbook passed scoped disposable Ubuntu container tests; physical-node and reboot behavior remain unverified. Review existing named accounts before granting root. Team policy, effective CLI session behavior, SSH matrices and Herdr remote validation remain open; no actual node or tailnet was changed by this work.

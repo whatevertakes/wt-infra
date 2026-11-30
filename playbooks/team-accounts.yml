@@ -13,11 +13,12 @@
         that:
           - wt_apply_team | default(false) | bool
           - wt_dedicated_node_consent | default(false) | bool
+          - wt_confirm_team_identities | default(false) | bool
           - wt_team_users == ['wt-cjw', 'wt-phs', 'wt-khw', 'wt-lje']
           - wt_link_users == ['wt-link-cjw', 'wt-link-phs', 'wt-link-khw', 'wt-link-lje']
           - ansible_facts['distribution'] == 'Ubuntu'
           - ansible_facts['distribution_version'] == '24.04'
-        fail_msg: Explicit dedicated-node owner consent and Ubuntu 24.04 are required.
+        fail_msg: Ubuntu 24.04, dedicated-node owner consent, and review of all named identities are required.
     - name: Validate existing complete sudoers before changes
       ansible.builtin.command: /usr/sbin/visudo -c
       changed_when: false
@@ -25,52 +26,142 @@
     - name: Read existing accounts
       ansible.builtin.getent:
         database: passwd
-    - name: Create missing team and link accounts without altering existing identities
-      ansible.builtin.user:
-        name: "{{ item }}"
-        shell: /bin/bash
-        create_home: true
-        password_lock: true
-      loop: "{{ wt_team_users + wt_link_users }}"
-      when: item not in ansible_facts.getent_passwd
-    - name: Install independent team administrator rules with syntax validation
-      ansible.builtin.copy:
-        dest: /etc/sudoers.d/90-wt-team
-        content: |
-          # Dedicated WT node: team administrators have full host root access.
-          {% for user in wt_team_users %}
-          {{ user }} ALL=(ALL:ALL) NOPASSWD: ALL
-          {% endfor %}
-        owner: root
-        group: root
-        mode: '0440'
-        validate: /usr/sbin/visudo -cf %s
-        backup: true
     - name: Require existing service account before enabling agent root
       ansible.builtin.assert:
         that:
           - "'wt-agent' in ansible_facts.getent_passwd"
         fail_msg: Provision wt-agent with the existing storage workflow first.
       when: wt_agent_root | bool
-    - name: Configure separately selected service account root access
-      ansible.builtin.copy:
-        dest: /etc/sudoers.d/91-wt-agent
-        content: "# Full host root; dedicated consenting nodes only.\nwt-agent ALL=(ALL:ALL) NOPASSWD: ALL\n"
-        owner: root
-        group: root
-        mode: '0440'
-        validate: /usr/sbin/visudo -cf %s
-        backup: true
-      when: wt_agent_root | bool
-    - name: Validate complete sudoers policy after changes
-      ansible.builtin.command: /usr/sbin/visudo -c
-      changed_when: false
-      when: not ansible_check_mode
-    - name: Verify noninteractive team sudo
-      ansible.builtin.command:
-        argv: [sudo, -n, -u, "{{ item }}", sudo, -n, /usr/bin/id, -u]
-      register: wt_sudo_test
-      changed_when: false
-      failed_when: wt_sudo_test.rc != 0 or wt_sudo_test.stdout != '0'
-      loop: "{{ wt_team_users + (['wt-agent'] if wt_agent_root | bool else []) }}"
-      when: not ansible_check_mode
+    - name: Inspect managed sudoers paths without following links
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop: [/etc/sudoers.d/90-wt-team, /etc/sudoers.d/91-wt-agent]
+      register: wt_sudo_original
+    - name: Refuse unsafe existing sudoers paths
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists or (item.stat.isreg | default(false) and not (item.stat.islnk | default(false)) and item.stat.uid == 0)
+        fail_msg: Refusing a symlink, non-file or non-root-owned sudoers path.
+      loop: "{{ wt_sudo_original.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Capture existing managed rules for rollback
+      ansible.builtin.slurp:
+        src: "{{ item.item }}"
+      register: wt_sudo_contents
+      loop: "{{ wt_sudo_original.results }}"
+      when: item.stat.exists
+      no_log: true
+    - name: Reject an unrelated file at a managed path
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.content | b64decode).startswith('# Dedicated WT node:') or
+            (item.content | b64decode).startswith('# Full host root; dedicated consenting nodes only.')
+        fail_msg: An unrelated sudoers file occupies a managed name; inspect it before proceeding.
+      loop: "{{ wt_sudo_contents.results }}"
+      when: item.content is defined
+      loop_control:
+        label: "{{ item.item.item }}"
+    - name: Inspect home paths for new identities without following links
+      ansible.builtin.stat:
+        path: "/home/{{ item }}"
+        follow: false
+      loop: "{{ wt_team_users + wt_link_users }}"
+      when: item not in ansible_facts.getent_passwd
+      register: wt_new_home_paths
+    - name: Refuse to reuse any existing home path
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+        fail_msg: A prospective account home already exists; review the path before creating an identity.
+      loop: "{{ wt_new_home_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat is defined
+    - name: Create missing team and link accounts without altering existing identities
+      ansible.builtin.user:
+        name: "{{ item }}"
+        shell: /bin/bash
+        home: "/home/{{ item }}"
+        create_home: true
+        password_lock: true
+      loop: "{{ wt_team_users + wt_link_users }}"
+      when: item not in ansible_facts.getent_passwd
+      register: wt_created_accounts
+    - name: Protect only newly created homes
+      ansible.builtin.file:
+        path: "{{ item.home }}"
+        state: directory
+        mode: '0700'
+        follow: false
+      loop: "{{ wt_created_accounts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - not ansible_check_mode
+        - item.changed | default(false)
+        - item.home is defined
+    - name: Install and validate sudo policy transactionally
+      block:
+        - name: Install independent team administrator rules with syntax validation
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/90-wt-team
+            content: |
+              # Dedicated WT node: team administrators have full host root access.
+              {% for user in wt_team_users %}
+              {{ user }} ALL=(ALL:ALL) NOPASSWD: ALL
+              {% endfor %}
+            owner: root
+            group: root
+            mode: '0440'
+            backup: true
+            validate: /usr/sbin/visudo -cf %s
+        - name: Configure separately selected service account root access
+          ansible.builtin.copy:
+            dest: /etc/sudoers.d/91-wt-agent
+            content: "# Full host root; dedicated consenting nodes only.\nwt-agent ALL=(ALL:ALL) NOPASSWD: ALL\n"
+            owner: root
+            group: root
+            mode: '0440'
+            backup: true
+            validate: /usr/sbin/visudo -cf %s
+          when: wt_agent_root | bool
+        - name: Validate complete sudoers policy after changes
+          ansible.builtin.command: /usr/sbin/visudo -c
+          changed_when: false
+          when: not ansible_check_mode
+        - name: Verify noninteractive sudo for each selected identity
+          ansible.builtin.command:
+            argv: [sudo, -n, -u, "{{ item }}", sudo, -n, /usr/bin/id, -u]
+          register: wt_sudo_test
+          changed_when: false
+          failed_when: wt_sudo_test.rc != 0 or wt_sudo_test.stdout != '0'
+          loop: "{{ wt_team_users + (['wt-agent'] if wt_agent_root | bool else []) }}"
+          when: not ansible_check_mode
+      rescue:
+        - name: Restore previous sudoers contents and metadata
+          ansible.builtin.copy:
+            dest: "{{ item.item.item }}"
+            content: "{{ item.content | b64decode }}"
+            owner: "{{ item.item.stat.uid }}"
+            group: "{{ item.item.stat.gid }}"
+            mode: "{{ item.item.stat.mode }}"
+            validate: /usr/sbin/visudo -cf %s
+          loop: "{{ wt_sudo_contents.results }}"
+          when: item.content is defined and not ansible_check_mode
+          no_log: true
+        - name: Remove newly created sudoers files
+          ansible.builtin.file:
+            path: "{{ item.item }}"
+            state: absent
+          loop: "{{ wt_sudo_original.results }}"
+          when: not item.stat.exists and not ansible_check_mode
+        - name: Validate restored sudoers policy
+          ansible.builtin.command: /usr/sbin/visudo -c
+          changed_when: false
+          when: not ansible_check_mode
+        - name: Report failed transaction
+          ansible.builtin.fail:
+            msg: Sudo policy transaction failed; original sudoers files were restored where possible. Created accounts remain for review.

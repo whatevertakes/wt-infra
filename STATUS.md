@@ -11,4 +11,4 @@ This release provides a partial, opt-in Ubuntu 24.04 node bootstrap and an opera
 
 See [the operator guide](docs/team-node-handoff.md), [handoff](HANDOFF.md), [blockers](BLOCKERS.md), and [reference node review](docs/reference-node-observation-review.md).
 
-- Team account and optional wt-agent sudo automation is a proposed code change; real team nodes, tailnet policy, 4×3 SSH, remote Herdr and AI CLI full-access propagation have not been validated.
+- Team accounts and optional wt-agent sudo: disposable Ubuntu container first/repeat apply, identity preservation, noninteractive sudo and simulated failure restoration tested. Real team-node application and reboot remain unverified. The AI CLI profile has temporary-home tests and Codex app-server configuration read evidence; effective agent sessions, Claude, Herdr, resume and child propagation remain unverified. Tailnet policy, 4×3 SSH and remote Herdr have not been validated.
