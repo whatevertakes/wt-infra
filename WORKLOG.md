@@ -12,3 +12,5 @@
 진행 갱신: 계정 플레이북에 sudoers 전체 선검사, 개별 파일 검증, 실패 시 기존 내용 복원 및 실제 sudo 검사를 추가했다. 격리 Ubuntu 24.04 컨테이너에서 최초·반복 적용, 기존 홈 보존, 5개 실행 계정의 sudo, 링크 계정 거부 및 강제 실패 복원을 확인했다. 재현 스크립트 `tests/team-accounts-container.sh`의 최종 재검증 중이다. 별도 연구 계정의 AI CLI 설정에 audit/check/apply/restore, 비밀을 포함할 수 있는 개인 백업, 잠금 및 충돌 거부를 추가했다. 임시 홈 테스트 6개 및 Codex app-server 설정 읽기 확인; 실제 AI 실행/Claude/Herdr/원격/resume/child 효과는 미검증이다. 정책 예시의 구조 테스트 3개 통과, 실제 콘솔 정책 검증은 미실시. CI에 lint, ShellCheck, Python, 컨테이너 시험을 추가했다. 다음: 전체 재검증, 독립 리뷰 반영, PR #9 push 및 CI 결과 확인. 개인 계정·현행 세션·Tailnet은 변경하지 않았다.
 
 최종 컨테이너 재검증: Ubuntu 24.04/Ansible 2.16에서 명시 동의 거부, 서비스 계정 부재 및 기존 홈 충돌 시 사전 중단, check 모드 비변경, 신규 홈 0700, 최초·재적용, 기존 사용자 파일 보존, sudo 권한 및 충돌 시 복원을 통과했다. 새 플레이북 둘의 기본 ansible-lint 전체 프로필, 저장소 최소 프로필, ShellCheck도 통과했다. 해당 테스트는 물리 노드나 재부팅 검증이 아니다.
+
+2026-12-01 후속: Notion Runbook 5개에 최신 권한·팀 연결·실험 상태를 반영했다. `bootstrap.sh init`, `identity`, `identity-audit`과 개인화 제안 및 단위 테스트를 추가했다. Codex 비대화형 신규·resume과 Herdr pane·에이전트 및 하위 에이전트의 무해한 workspace-write 동작을 확인했다. Full Access 전파 및 Claude 인증은 미검증이며 프로필은 실험적 선택 기능이다. 기존 Ansible lint 15건 중 14건 수정; Herdr 신규 디렉터리 기본 umask를 변경하지 않기 위해 risky-file-permissions 한 건은 남겼다.

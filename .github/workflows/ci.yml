@@ -34,4 +34,4 @@ jobs:
           python3 -m unittest discover -s examples/local-harness -p 'test_*.py'
           python3 -m unittest discover -s tests -p 'test_*.py'
           python3 -m unittest discover -s tests/team -p 'test_*.py'
-          python3 -m py_compile tools/ai-profile/*.py
+          python3 -m py_compile tools/ai-profile/*.py tools/identity/*.py

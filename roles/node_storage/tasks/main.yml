@@ -13,11 +13,11 @@
   ansible.builtin.stat:
     path: "{{ wt_storage_root }}"
     follow: false
-  register: wt_storage_existing
+  register: node_storage_existing
 - name: Refuse a symlink or non-directory at the storage root
   ansible.builtin.assert:
     that:
-      - not wt_storage_existing.stat.exists or (wt_storage_existing.stat.isdir | default(false) and not (wt_storage_existing.stat.islnk | default(false)))
+      - not node_storage_existing.stat.exists or (node_storage_existing.stat.isdir | default(false) and not (node_storage_existing.stat.islnk | default(false)))
 - name: Inspect existing service account
   ansible.builtin.getent:
     database: passwd
@@ -58,13 +58,13 @@
         path: "{{ wt_storage_root }}/{{ item }}"
         follow: false
       loop: [infra, harnesses, tools, images, backups, projects, workspace, datasets, artifacts, checkpoints, state, logs, tmp]
-      register: wt_node_children
+      register: node_storage_children
     - name: Refuse existing links and non-directories
       ansible.builtin.assert:
         that:
           - not item.stat.exists or (item.stat.isdir | default(false) and not (item.stat.islnk | default(false)))
         quiet: true
-      loop: "{{ wt_node_children.results }}"
+      loop: "{{ node_storage_children.results }}"
       loop_control:
         label: "{{ item.item }}"
     - name: Create storage root

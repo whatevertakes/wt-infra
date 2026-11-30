@@ -47,7 +47,10 @@
       ansible.builtin.assert:
         that:
           - not (wt_herdr_existing.stat.islnk | default(false))
-          - not wt_herdr_existing.stat.exists or (wt_herdr_existing.stat.isreg | default(false) and wt_herdr_existing.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256'])
+          - >-
+            not wt_herdr_existing.stat.exists or
+            (wt_herdr_existing.stat.isreg | default(false) and
+            wt_herdr_existing.stat.checksum | default('') == wt_herdr_assets[ansible_facts['architecture']]['sha256'])
         fail_msg: Existing Herdr differs from the pinned release or is not a regular file; review it manually before changing it.
     - name: Create user binary directory if missing
       ansible.builtin.file:

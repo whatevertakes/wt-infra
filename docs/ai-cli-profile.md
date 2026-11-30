@@ -1,4 +1,4 @@
-# 전용 연구 계정 AI CLI 프로필
+# 전용 연구 계정 AI CLI 프로필 (실험적 선택 기능)
 
 **반드시 개인용 계정과 홈이 분리된 전용 WT 연구 실행 계정에만 적용한다.** 이 설정은 해당 Linux 계정의 모든 프로젝트에 영향을 주므로 기존 개인 홈에는 적용하지 않는다. Codex `approval_policy=never`, `sandbox_mode=danger-full-access`, Claude `permissions.defaultMode=bypassPermissions`는 승인과 샌드박스 제한을 줄인다. root sudo와 결합하면 해당 호스트 전체를 제어한다. 별도 검증된 격리 경계 없이 신뢰하지 않는 연구 대상을 실행하지 않는다. 제품의 관리 정책과 안전 정책은 변경하지 않는다.
 
@@ -30,3 +30,5 @@ Herdr는 원격 Linux 사용자 계정과 그 계정의 HOME, Herdr 서버 및 P
 공식 참고: [Codex 설정](https://developers.openai.com/codex/config-reference/), [Claude 설정 우선순위](https://code.claude.com/docs/en/settings), [Herdr Machines](https://herdr.dev/tui/docs/connecting-machines/). 확인한 설치 버전: Codex 0.172.0, Claude Code 2.1.332, Herdr 0.9.5. 버전 차이가 있으면 도움말과 동작을 다시 확인한다.
 
 2026-12-01 기준 별도 임시 홈에서 설정 적용 및 복원 단위 시험과 Codex 0.172.0 app-server `config/read`의 두 값 읽기를 확인했다. 이는 실제 에이전트 명령 실행, 새 pane, 원격, resume, 하위 에이전트 또는 Claude 동작의 증거가 아니다.
+
+2026-12-01 기준 별도 임시 작업 디렉터리에서 workspace-write Codex 신규·resume·Herdr 신규 pane과 하위 에이전트를 확인했다. 이는 Full Access 프로필의 실제 전파 확인은 아니다. 해당 프로필은 실제 세션 경로와 관리 정책을 확인할 때까지 기본 활성화하지 않는 실험적 선택 기능이다.

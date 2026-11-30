@@ -25,7 +25,9 @@
       ansible.builtin.debug:
         msg:
           installed: "{{ 'tailscale' in ansible_facts.packages }}"
-          note: 'This step does not enroll, authenticate or configure Tailscale, or request a service start; conventional service-start hooks are restricted by policy_rc_d. Review the package source and dependencies.'
+          note: >-
+            This step does not enroll, authenticate or configure Tailscale, or request a service start; conventional
+            service-start hooks are restricted by policy_rc_d. Review the package source and dependencies.
     - name: Inspect APT lists before package action
       tags: [wt_tailscale_install]
       ansible.builtin.stat:
@@ -60,9 +62,18 @@
       ansible.builtin.assert:
         that:
           - wt_tailscale_unit_state.stdout | trim not in ['masked', 'masked-runtime']
-          - "'tailscale' in ansible_facts.packages or ((wt_tailscale_unit_paths.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | list | length) == 0 and (wt_tailscale_unit_paths.results | selectattr('stat.islnk', 'defined') | selectattr('stat.islnk') | list | length) == 0)"
-          - "wt_tailscale_offline_deb | length == 0 or 'tailscale' not in ansible_facts.packages or wt_tailscale_version in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)"
-          - "wt_tailscale_package == 'tailscale' or 'tailscale' not in ansible_facts.packages or wt_tailscale_package.split('=', 1)[1] in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)"
+          - >-
+            'tailscale' in ansible_facts.packages or
+            ((wt_tailscale_unit_paths.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | list | length) == 0 and
+            (wt_tailscale_unit_paths.results | selectattr('stat.islnk', 'defined') | selectattr('stat.islnk') | list | length) == 0)
+          - >-
+            wt_tailscale_offline_deb | length == 0 or
+            'tailscale' not in ansible_facts.packages or
+            wt_tailscale_version in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)
+          - >-
+            wt_tailscale_package == 'tailscale' or
+            'tailscale' not in ansible_facts.packages or
+            wt_tailscale_package.split('=', 1)[1] in (ansible_facts.packages['tailscale'] | map(attribute='version') | list)
         fail_msg: Existing Tailscale unit policy or version needs manual review; no package action was attempted.
     - name: Inspect pinned local Tailscale package
       tags: [wt_tailscale_install]

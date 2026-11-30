@@ -72,14 +72,21 @@
         msg:
           supported_os: "{{ 'PASS' if wt_supported_os else 'FAIL' }}"
           storage_root: "{{ 'PASS' if (wt_storage.stat.isdir | default(false)) and not (wt_storage.stat.islnk | default(false)) else 'FAIL' }}"
-          user_herdr: "{{ 'PASS' if (wt_herdr.stat.isreg | default(false)) and (wt_herdr.stat.executable | default(false)) and (wt_herdr.stat.checksum | default('') == wt_herdr_assets.get(ansible_facts['architecture'], {}).get('sha256', 'unsupported')) else 'PARTIAL' }}"
+          user_herdr: >-
+            {{ 'PASS' if (wt_herdr.stat.isreg | default(false)) and (wt_herdr.stat.executable | default(false)) and
+            (wt_herdr.stat.checksum | default('') == wt_herdr_assets.get(ansible_facts['architecture'], {}).get('sha256', 'unsupported'))
+            else 'PARTIAL' }}
           node_exporter_http: "{{ 'PASS' if wt_metrics.status | default(0) == 200 else 'PARTIAL' }}"
-          limitations: 'These checks do not establish full provisioning, agent authentication, rootless isolation, SSH connectivity, KVM guest safety, or cross-node behavior.'
+          limitations: >-
+            These checks do not establish full provisioning, agent authentication, rootless isolation, SSH connectivity,
+            KVM guest safety, or cross-node behavior.
     - name: Report individual command outcomes
       ansible.builtin.debug:
         msg:
           check: "{{ item.item.name }}"
-          result: "{{ 'PASS' if (item.rc | default(1)) == 0 and (item.item.name != 'boot_target' or item.stdout == 'multi-user.target') and (item.item.name != 'wt_agent_linger' or item.stdout == 'yes') else 'PARTIAL' }}"
+          result: >-
+            {{ 'PASS' if (item.rc | default(1)) == 0 and (item.item.name != 'boot_target' or item.stdout == 'multi-user.target')
+            and (item.item.name != 'wt_agent_linger' or item.stdout == 'yes') else 'PARTIAL' }}
           observed: "{{ item.stdout | default('unavailable') }}"
       loop: "{{ wt_checks.results }}"
       loop_control:

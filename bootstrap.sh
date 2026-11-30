@@ -3,6 +3,11 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 mode=${1:-audit}
 if [[ $# -gt 0 ]]; then shift; fi
+case "$mode" in
+  init) exec python3 tools/identity/wt_identity.py init "$@" ;;
+  identity) exec python3 tools/identity/wt_identity.py show "$@" ;;
+  identity-audit) exec python3 tools/identity/wt_identity.py audit "$@" ;;
+esac
 if command -v ansible-playbook >/dev/null 2>&1; then
   ansible="ansible-playbook"
 elif [[ -x "$HOME/.local/bin/ansible-playbook" ]]; then
@@ -47,5 +52,5 @@ case "$mode" in
   ai-restore) exec "$ansible" playbooks/ai-profile.yml -e wt_ai_profile_action=restore "$@" ;;
   herdr-check) exec "$ansible" playbooks/herdr-user.yml --check --diff -e wt_apply_herdr=true "$@" ;;
   herdr-apply) exec "$ansible" playbooks/herdr-user.yml -e wt_apply_herdr=true "$@" ;;
-  *) printf 'Usage: %s [audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|tailscale-audit|tailscale-check|tailscale-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|kvm-check|kvm-apply|team-check|team-apply|ai-audit|ai-check|ai-apply|ai-restore|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
+  *) printf 'Usage: %s [init|identity|identity-audit|audit|check|apply|verify|baseline-check|baseline-apply|packages-audit|packages-check|packages-apply|research-audit|research-check|research-apply|tailscale-audit|tailscale-check|tailscale-apply|monitoring-check|monitoring-apply|headless-check|headless-apply|kvm-check|kvm-apply|team-check|team-apply|ai-audit|ai-check|ai-apply|ai-restore|herdr-check|herdr-apply] [ansible options...]\n' "$0" >&2; exit 2 ;;
 esac

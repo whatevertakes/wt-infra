@@ -8,6 +8,19 @@ WhateverTakes 표준 보안 연구 환경. 네이티브 Ubuntu 24.04 LTS 기반 
 
 <a id="standard-environment"></a>
 
+## 공통 개인화 초기화
+
+**[HUMAN CLI]** 각 팀원이 자신의 기존 Linux 계정에서 한 번 실행하고 본인 이니셜과 장치 역할을 선택한다. Linux 계정, OS hostname, CPU·메모리 및 설치·인증 상태는 자동 감지한다. 상태는 명령 성공 여부이며 인증이나 접근의 완전한 검증이 아니다.
+
+```bash
+cd ~/Projects/wt-infra
+./bootstrap.sh init
+./bootstrap.sh identity
+./bootstrap.sh identity-audit
+```
+
+설정은 `~/.config/wt-infra/identity.json`에 저장되며 인증정보는 저장하지 않는다. 다시 실행해도 기존 설정을 보존하고 충돌은 거부한다. 비대화형 초기화는 `./bootstrap.sh init --initial cjw --role server`처럼 이니셜과 역할을 명시한다. 실제 서버 소유자 확인 후 `./bootstrap.sh identity --target phs`처럼 실행하면 자신의 SSH 설정과 Herdr 등록 명령 제안을 출력한다. 이니셜은 각자 선택한다. 이 명령은 실제 기기 이름이나 태그, SSH 설정, 사용자 및 Tailnet 정책을 변경하지 않는다. 기존 개인 계정과 인증은 그대로 둔다. 이 설정은 공통 플레이북에 개인용 명령을 자동 실행하는 기능은 아니며, 모든 서버의 네 공동 관리자 계정 구성은 별도 team-check/apply 절차를 따른다.
+
 ## 팀 통합 및 기존 노드 업데이트
 
 기존 STEP 0~6 이후 [팀 통합·마이그레이션](docs/team-integration.md)에서 공통 Tailnet, 개인별 공동 관리자, 교차 SSH, Herdr Machines 및 검증을 진행한다. **[AI AUTO]** 분석·체크·적용·검증, **[HUMAN CLI]** 최초 sudo 및 콘솔 작업, **[HUMAN MANUAL]** 로그인·관리 콘솔 설정으로 구분한다. 팀 통합 및 AI CLI 고자율 설정은 아직 실제 전체 노드에서 검증되지 않았다.
@@ -287,7 +300,7 @@ Herdr와 Tailscale은 STEP 2–3에서 설치했으므로 문제가 발견되지
 
 **[AI AUTO]** [팀 통합 절차](docs/team-integration.md)에 따라 계정 및 정책 변경을 점검하고 교차 연결을 검증한다. **[HUMAN MANUAL]** Tailnet 관리자가 사용자 역할, 장치, 정책과 태그를 확인한다. **[HUMAN CLI]** 소유자는 콘솔을 확보하고 최초 인증을 수행한다. 실제 장치 및 서버 소유자를 먼저 확정한다.
 
-계정별 전용 연구 실행 환경은 [AI CLI 프로필](docs/ai-cli-profile.md)에서 미리 확인하고 선택적으로 적용한다. 기존 개인 환경은 별도다. Herdr Machines는 팀 계정으로 원격 SSH를 확인한 뒤 등록한다.
+계정별 전용 연구 실행 환경은 실험적 선택 기능인 [AI CLI 프로필](docs/ai-cli-profile.md)에서 미리 확인하고 선택적으로 적용한다. 기존 개인 환경은 별도다. Herdr Machines는 팀 계정으로 원격 SSH를 확인한 뒤 등록한다.
 
 Tailnet에 보인다는 이유만으로 접속하지 않는다. [승인된 노드 간 연결 절차](docs/team-node-handoff.md#register-and-test-an-authorized-pair), [Herdr 연동 가이드](docs/herdr-integration.md)를 참고한다. Tailscale SSH를 통한 Herdr Machines 연동은 별도 검증이 필요하다.
 

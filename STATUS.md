@@ -12,3 +12,5 @@ This release provides a partial, opt-in Ubuntu 24.04 node bootstrap and an opera
 See [the operator guide](docs/team-node-handoff.md), [handoff](HANDOFF.md), [blockers](BLOCKERS.md), and [reference node review](docs/reference-node-observation-review.md).
 
 - Team accounts and optional wt-agent sudo: disposable Ubuntu container first/repeat apply, identity preservation, noninteractive sudo and simulated failure restoration tested. Real team-node application and reboot remain unverified. The AI CLI profile has temporary-home tests and Codex app-server configuration read evidence; effective agent sessions, Claude, Herdr, resume and child propagation remain unverified. Tailnet policy, 4×3 SSH and remote Herdr have not been validated.
+
+- 2026-12-01: 개인화 초기화는 비밀 없는 사용자별 설정과 이름·SSH·Herdr 제안을 제공한다. Codex 신규/재개, Herdr 신규 pane 및 하위 에이전트는 workspace-write에서 확인했다. Full Access 프로필의 실제 세션 전파는 아직 실험적이며 기본 활성화하지 않는다.

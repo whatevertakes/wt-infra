@@ -2,6 +2,10 @@
 
 **검증 범위:** 계정 플레이북은 격리된 Ubuntu 컨테이너에서 최초·반복 적용 및 실패 복원을 시험했다. 물리 노드와 재부팅 후 검증은 아직 하지 않았다. 이 문서는 실제 팀 적용의 증거가 아니다. 개인 인증과 기존 세션은 유지한다. 서버 세 대의 소유자는 Machines와 소유자에게 확인한다. CJW/PHS/KHW는 예시일 뿐이다.
 
+## 공통 개인화
+
+**[HUMAN CLI]** 각 사용자는 자신의 장치에서 `./bootstrap.sh init`을 한 번 실행하여 이니셜과 server/client 역할을 확인한다. 자동 감지한 OS·기존 계정·하드웨어·설치 및 인증 상태는 로컬 화면에서만 확인한다. **[AI AUTO]** 이후 `./bootstrap.sh identity --target 서버이니셜`로 개인 계정, 대상 SSH alias와 Herdr 라벨 제안을 생성하고, `./bootstrap.sh identity-audit`으로 상태를 확인한다. 설정은 비밀을 포함하지 않는 사용자별 `~/.config/wt-infra/identity.json`이고 반복 실행 시 보존된다. 이 설정은 실제 장치와 중앙 정책을 변경하지 않는다. 서버 보유자는 실사 후 선택한다. 변경이 필요하면 해당 로컬 파일을 백업하고 검토한다.
+
 ## 신원과 권한
 
 각 팀원의 노트북은 `wt-client-{cjw,phs,khw,lje}`, 소유 서버는 `wt-node-{initial}`, 태그는 `tag:wt-node-{initial}`이다. Tailscale 장치 이름, OS hostname, Linux 사용자명, Herdr 라벨은 서로 별개다. SSH 별칭은 대상 소유자의 `cjw`, `phs`, `khw`, `lje`다. 서버마다 네 공동 관리자 `wt-cjw`, `wt-phs`, `wt-khw`, `wt-lje`를 둔다. 기존 개인 계정은 유지한다. `wt-link-{initial}`은 발신 서버 신원이며 기본 관리자 권한이 없다. `wt-agent`는 nologin 서비스 계정이며 Herdr나 Codex가 그 계정으로 실행된다는 의미가 아니다. 실제 실행 중인 프로세스의 UID, HOME, 인증 위치를 확인한다.
