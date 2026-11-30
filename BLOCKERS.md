@@ -8,3 +8,5 @@
 - The reference SSD reported healthy overall status but its self-test log returned Invalid Field. A separate FAT unclean-unmount warning remains unresolved. Neither was repaired automatically.
 
 See [the handoff](HANDOFF.md), [node review](docs/reference-node-observation-review.md), and [team-node guide](docs/team-node-handoff.md). Never put machine-specific raw logs or credentials in the repository.
+- Team ownership, machine inventory and current tailnet policy require live administrator confirmation. The integration documentation is not evidence of deployment.
+- The current reference node now has noninteractive root sudo for choijiwng and wt-agent. Team account automation was tested in a disposable Ubuntu container; real team-node application, reboot and effective AI CLI session behavior remain open.

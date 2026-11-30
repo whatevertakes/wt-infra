@@ -44,4 +44,6 @@
       loop: "{{ [wt_kvm_admin_user, wt_agent_user] }}"
     - name: Explain session refresh and scope
       ansible.builtin.debug:
-        msg: New processes must receive refreshed supplementary groups. Membership permits KVM device access but is not administrator or sudo access. Verify the actual device and group after reboot.
+        msg: >-
+          New processes must receive refreshed supplementary groups. Membership permits KVM device access but is not
+          administrator or sudo access. Verify the actual device and group after reboot.

@@ -13,23 +13,23 @@
   ansible.builtin.shell: "set -o pipefail; lspci -nn | grep -Ei 'VGA|3D|Display' || true"
   args:
     executable: /bin/bash
-  register: wt_gpu
+  register: node_preflight_gpu
   changed_when: false
   check_mode: false
 - name: Inspect KVM device on the managed node
   ansible.builtin.stat:
     path: /dev/kvm
-  register: wt_kvm_device
+  register: node_preflight_kvm_device
 - name: Discover block devices without serial numbers
   ansible.builtin.command:
     argv: [lsblk, -o, 'NAME,TYPE,SIZE,MODEL,FSTYPE,MOUNTPOINTS']
-  register: wt_block_devices
+  register: node_preflight_block_devices
   changed_when: false
   check_mode: false
 - name: Report GPU and capability observations
   ansible.builtin.debug:
     msg:
-      gpu: "{{ wt_gpu.stdout_lines }}"
-      kvm_device_present: "{{ wt_kvm_device.stat.exists }}"
-      block_devices: "{{ wt_block_devices.stdout_lines }}"
+      gpu: "{{ node_preflight_gpu.stdout_lines }}"
+      kvm_device_present: "{{ node_preflight_kvm_device.stat.exists }}"
+      block_devices: "{{ node_preflight_block_devices.stdout_lines }}"
       note: Detection is informational; no package, disk, boot or network settings are changed.

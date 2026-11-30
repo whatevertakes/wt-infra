@@ -1,0 +1,32 @@
+---
+- name: Configure AI CLI defaults for the invoking research account
+  hosts: all
+  gather_facts: true
+  become: false
+  vars:
+    wt_ai_profile_action: check
+    wt_ai_profile_consent: false
+  tasks:
+    - name: Require a selected non-root account and valid action
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['user_id'] != 'root'
+          - wt_ai_profile_action in ['audit', 'check', 'apply', 'restore']
+          - wt_ai_profile_action not in ['apply', 'restore'] or wt_ai_profile_consent | bool
+        fail_msg: Use an individual research account and consent explicitly to apply or restore.
+    - name: Inspect or apply account profile
+      ansible.builtin.script:
+        cmd: >-
+          ../tools/ai-profile/profile.py
+          {{ 'check' if ansible_check_mode else wt_ai_profile_action }}
+          {{ '--dedicated-node-consent' if wt_ai_profile_consent | bool else '' }}
+        executable: python3
+      check_mode: false
+      register: wt_ai_profile_result
+      changed_when: >-
+        not ansible_check_mode and
+        wt_ai_profile_action in ['apply', 'restore'] and
+        ('applied;' in wt_ai_profile_result.stdout or 'restored;' in wt_ai_profile_result.stdout)
+    - name: Show profile summary, not secrets
+      ansible.builtin.debug:
+        var: wt_ai_profile_result.stdout_lines

@@ -16,7 +16,8 @@ if ldd "$busybox" 2>&1 | grep -qvE 'not a dynamic executable|statically linked';
   printf '%s\n' 'BusyBox must be statically linked.' >&2
   exit 1
 fi
-export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+export DOCKER_HOST
 if ! docker info --format '{{json .SecurityOptions}}' | grep -q '"name=rootless"'; then
   printf '%s\n' 'A local rootless Docker daemon is required.' >&2
   exit 1

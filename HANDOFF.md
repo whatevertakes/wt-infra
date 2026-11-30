@@ -9,3 +9,7 @@ Herdr Machines over authenticated SSH is the intended multi-node path. The insta
 The existing 12-thread CPU run lasted 30 minutes; a 16 GiB memory check and brief file-based SSD tests completed. A 24-hour observation was not a Full Load test. Long-duration GPU, sustained SSD, network and mixed full-load qualification, service responsiveness under load, and reboot recovery remain incomplete. Confirm device-specific thresholds and independent fail-closed monitoring before load; do not report untested hardware as qualified. See [the node review](docs/reference-node-observation-review.md).
 
 Research results and checkpoints should be written locally first. A small local file-copy backup/restore was tested; off-host backup, restore and a real Drive outage were not. Team node access, network throughput and off-host recovery require authorized team participation. Preserve data and existing services; do not place credentials, host addresses, SSH keys, or raw private logs in Git. Codex usage-limit auto-resume and experimental distributed queues are excluded from this release.
+
+## Team integration work in progress
+
+See `docs/team-integration.md`. The team account playbook passed scoped disposable Ubuntu container tests; physical-node and reboot behavior remain unverified. Review existing named accounts before granting root. Team policy, effective CLI session behavior, SSH matrices and Herdr remote validation remain open; no actual node or tailnet was changed by this work.

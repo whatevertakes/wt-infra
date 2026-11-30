@@ -7,3 +7,6 @@
 - Test off-host backup and independent restore, and Drive outage independence in a disposable environment.
 
 Do not infer a PASS from package presence or a prior scoped test. See [HANDOFF.md](HANDOFF.md) for scope and [the team-node guide](docs/team-node-handoff.md) for commands.
+- Verify AI CLI research profiles in direct, resume, Herdr, SSH and child sessions; backup/restore has temporary-home tests but do not infer effective success from configuration alone.
+- Validate the team account playbook on authorized nodes and after reboot; disposable Ubuntu container first/repeat apply, account preservation and failure recovery have been tested. Review existing named accounts before granting privileges.
+- Prepare and test a tailnet-specific policy against existing rules and real approved device identities, then validate the 4×3 SSH matrix and Herdr remote transport.

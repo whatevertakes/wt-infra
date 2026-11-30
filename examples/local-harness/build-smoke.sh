@@ -27,7 +27,8 @@ PY
 # a stopped container whose ID was not returned; inspect the daemon before retry.
 docker_cmd() { timeout --foreground --kill-after=5s 15s docker "$@"; }
 unset DOCKER_CONTEXT
-export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+export DOCKER_HOST
 if ! docker_cmd info --format '{{json .SecurityOptions}}' | grep -q '"name=rootless"'; then
   printf '%s\n' 'A local rootless Docker daemon is required.' >&2
   exit 1

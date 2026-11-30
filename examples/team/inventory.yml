@@ -1,0 +1,7 @@
+# Copy to inventories/private/; fill with actual Tailscale names locally.
+all:
+  hosts:
+    wt-node-OWNER:
+      ansible_host: REPLACE_WITH_TAILSCALE_NAME
+      ansible_user: wt-YOUR_INITIAL
+      ansible_python_interpreter: /usr/bin/python3
